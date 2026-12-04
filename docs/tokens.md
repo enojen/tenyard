@@ -18,6 +18,7 @@ means a new token for every row marked "git".
 | `tenport/run-credentials` `key` | makes the run placeholder of any of Tenport's Jobs from its uid. Changing it breaks Tenport's runs open at that time. Not the key of `tenbox-server/run-credentials`, so neither server can use the other's placeholders | `openssl rand -base64 32` | git |
 | `tenport/run-credentials` `injector-token`, `egress/injector` `token` | the same value: asks Tenport for the run token of any open Tenport Job's placeholder (`POST /run-credentials`); opens no other route | `openssl rand -base64 32` | git |
 | `tenport/github-app` `key.pem` | the same key as `tenbox-server/github-app`: Tenport gives each of its Jobs a one-hour token for its project's repository only | GitHub, as `tenbox-server/github-app`; a new key goes into both Secrets | git |
+| `tenport/github-webhook` `secret` | the webhook secret of the GitHub App `tenbox-enojen`: signs each webhook GitHub sends to Tenport's `/github/webhook`. With it, anyone can send Tenport a webhook that it takes as GitHub's; Tenport then reads the pull request from GitHub, so a forged one costs GitHub requests but writes only what GitHub says | `openssl rand -hex 32`; the same value goes into the App's settings, General, Webhook secret (install/README.md, "Tenport") | git |
 | `egress/injector` `ca.key` | the key of the injector's CA: a certificate that the boxes trust, for the four credential hosts only (name constraints). A new key needs a new `install/egress/injector-ca.crt` in the same commit; runs open at that time keep the old CA and lose GitHub until they end | `install/README.md`, "The injector" | git |
 | `tenbox-server/ntfy` `url` | sends a notice to the ntfy topic | the topic name itself | git |
 | `tenbox-server/backup-bucket` `access_key`, `secret_key` | read and write every bucket of the Hetzner project's Object Storage: the daily copy off the host (install/README.md, "Backups"), and on the agent's computer, as `TENBOX_BUCKET_KEY` and `TENBOX_BUCKET_SECRET`, the presigned URLs of the task archives (docs/reference.md, "One run") | Hetzner console, project, Security, S3 credentials | git |
@@ -28,8 +29,9 @@ means a new token for every row marked "git".
 | `kube-system/tenyard-autoscaler` | the k3s join token (joins workers only) and the worker cloud-init | `k3s token create` on the server | `install/autoscaler/autoscaler.sh` writes it; it was left out of #68 |
 | `monitoring/tailscale-auth` | a Tailscale auth key, used once | Tailscale admin console | by hand; can be deleted after the first start |
 | `monitoring/tailscale-grafana` | the Tailscale node key, written by the node itself | | the cluster only |
-| `tenport/tailscale-auth` | a Tailscale auth key, used once | Tailscale admin console | by hand; can be deleted after the first start |
+| `tenport/tailscale-auth` | a Tailscale auth key, used once, by `tenport` and later by `tenport-webhook` | Tailscale admin console | by hand; can be deleted after the first start of each node |
 | `tenport/tailscale-tenport` | the Tailscale node key of `tenport`, written by the node itself | | the cluster only |
+| `tenport/tailscale-tenport-webhook` | the Tailscale node key of `tenport-webhook`, written by the node itself; the node is on Funnel, reached from the internet at `/github/webhook` only | | the cluster only |
 
 Outside the cluster:
 

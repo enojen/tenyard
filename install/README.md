@@ -518,6 +518,11 @@ namespace `tenport` on the server, next to the control plane (`install/tenport/`
   the task archive bucket (`task-archive-bucket`), the key of the run placeholders and the
   injector token (`run-credentials`), and the GitHub App key (`github-app`, the key of
   `tenbox-server/github-app`). `docs/tokens.md` says what each can do.
+- GitHub sends the App's webhooks to `https://tenport-webhook.<tailnet>.ts.net/github/webhook`:
+  a second Tailscale node `tenport-webhook` (`install/tenport/tailnet.yaml`) with Tailscale
+  Funnel, so the internet reaches it. It serves this one path and answers 404 on any other, so
+  the rest of Tenport stays on the tailnet. Tenport checks the signature of each delivery with
+  the Secret `github-webhook` (`secrets/tenport/`).
 
 Once: make a Tailscale auth key (not reusable, not ephemeral, tag `tag:k8s`) as for Grafana, then
 in your own terminal, so the key stays out of any log:
@@ -528,6 +533,36 @@ kubectl -n tenport delete pod -l app=tailscale-tenport
 kubectl patch pv "$(kubectl -n tenport get pvc tenport -o jsonpath='{.spec.volumeName}')" \
   -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
 ```
+
+Once, for the webhooks, in this order:
+
+1. In the Tailscale admin console, access controls: let the nodes of `tag:k8s` use Funnel. Add
+   `"nodeAttrs": [{ "target": ["tag:k8s"], "attr": ["funnel"] }]`, or add `tag:k8s` to the
+   `target` of a `funnel` entry that is there already.
+2. Make a second auth key (not reusable, not ephemeral, tag `tag:k8s`). `tenport` keeps its node
+   key in `tailscale-tenport` and no longer reads `tailscale-auth`, so the new key takes the
+   place of the used one:
+
+   ```
+   read -rs K; kubectl -n tenport create secret generic tailscale-auth --from-literal=TS_AUTHKEY="$K" \
+     --dry-run=client -o yaml | kubectl apply -f -; unset K
+   kubectl -n tenport delete pod -l app=tailscale-tenport-webhook
+   ```
+
+3. In GitHub, Settings, Developer settings, GitHub Apps, `tenbox-enojen`, General, Webhook:
+   active; URL `https://tenport-webhook.<tailnet>.ts.net/github/webhook`; SSL verification on;
+   the secret is the value of `github-webhook`, printed in your own terminal with:
+
+   ```
+   SOPS_AGE_KEY_FILE=~/.config/tenyard/age.key .tools/bin/sops -d --extract '["stringData"]["secret"]' secrets/tenport/github-webhook.sops.yaml
+   ```
+
+   Then, in Permissions & events, Subscribe to events: Pull request, Check run, Check suite,
+   Status and Push. No new permission. The content type is `application/json`; an App sends no
+   other.
+4. Check: Advanced, Recent Deliveries shows the `ping` answered with 204, and
+   `curl -s -o /dev/null -w '%{http_code}\n' https://tenport-webhook.<tailnet>.ts.net/me` prints
+   404 from any computer.
 
 The first admin, in the pod; the token shows only here, once, so keep it in a password manager
 and use it as `TENPORT_TOKEN`:

@@ -3,6 +3,12 @@
 # way as Grafana (install/monitoring/tailnet.yaml). No public port: only the devices of the
 # tailnet reach it. Its state lives in Secret `tailscale-tenport`; the one-time auth key comes
 # from Secret `tailscale-auth` in namespace tenport, made by hand (install/README.md, "Tenport").
+#
+# A second node `tenport-webhook` takes GitHub's webhooks from the internet through Tailscale
+# Funnel: https://tenport-webhook.<tailnet>.ts.net/github/webhook reaches Tenport's
+# /github/webhook, and every other path answers 404 at the node. Its state lives in Secret
+# `tailscale-tenport-webhook`; it logs in once with its own key, put in `tailscale-auth` after
+# `tenport` has its node key (install/README.md, "Tenport").
 apiVersion: v1
 kind: ServiceAccount
 metadata: { name: tailscale-tenport, namespace: tenport }
@@ -95,4 +101,103 @@ spec:
             - { name: tmp, mountPath: /tmp }
       volumes:
         - { name: config, configMap: { name: tailscale-tenport } }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: tailscale-tenport-webhook, namespace: tenport }
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: tailscale-tenport-webhook, namespace: tenport }
+rules:
+  # Its own state only. `create` cannot be limited to one name, so the Secret exists up front.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [tailscale-tenport-webhook]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: tailscale-tenport-webhook, namespace: tenport }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: tailscale-tenport-webhook }
+subjects: [{ kind: ServiceAccount, name: tailscale-tenport-webhook, namespace: tenport }]
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: tailscale-tenport-webhook, namespace: tenport }
+type: Opaque
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: tailscale-tenport-webhook, namespace: tenport }
+data:
+  # ${TS_CERT_DOMAIN} is filled by the image with the node's MagicDNS name. Serve strips the
+  # mount path before it proxies, and sends a request for the mount path itself to the target's
+  # path, so the target names /github/webhook again.
+  serve.json: |
+    {
+      "TCP": { "443": { "HTTPS": true } },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": {
+            "/github/webhook": { "Proxy": "http://tenport.tenport.svc:8080/github/webhook" }
+          }
+        }
+      },
+      "AllowFunnel": { "${TS_CERT_DOMAIN}:443": true }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tailscale-tenport-webhook
+  namespace: tenport
+  annotations:
+    ignore-check.kube-linter.io/env-var-secret: "TS_KUBE_SECRET names the Secret that keeps the node key; it holds no secret"
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: tailscale-tenport-webhook } }
+  template:
+    metadata: { labels: { app: tailscale-tenport-webhook } }
+    spec:
+      serviceAccountName: tailscale-tenport-webhook
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "true" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: tailscale
+          image: tailscale/tailscale:v1.104.2
+          env:
+            - { name: TS_USERSPACE, value: "true" }
+            - { name: TS_HOSTNAME, value: tenport-webhook }
+            - { name: TS_KUBE_SECRET, value: tailscale-tenport-webhook }
+            - { name: TS_SERVE_CONFIG, value: /config/serve.json }
+            - { name: TS_EXTRA_ARGS, value: --advertise-tags=tag:k8s }
+            # Read only at the first login; the node key then lives in the state Secret.
+            - name: TS_AUTHKEY
+              valueFrom: { secretKeyRef: { name: tailscale-auth, key: TS_AUTHKEY, optional: true } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: tailscale-tenport-webhook } }
         - { name: tmp, emptyDir: {} }
