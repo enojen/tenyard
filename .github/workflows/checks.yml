@@ -23,3 +23,5 @@ jobs:
         run: tools/check-secrets.sh
       - name: Infra
         run: tools/check-infra.sh
+      - name: Alerts
+        run: tools/check-alerts.sh

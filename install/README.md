@@ -329,6 +329,13 @@ UI cannot save over it. Grafana keeps no other state: its database is an emptyDi
 loses only logins. It asks for 50m and 256Mi on the server (about 260 MiB used with the
 dashboard open); it downloads no plugins.
 
+Grafana has one alert (`alerting.yaml`): a box pod that is `Running` while its `box-processes`
+scrape has no sample or fails for 5 minutes. The alert names the pod and goes by webhook to the
+ntfy topic of Secret `ntfy` (key `url`, in `monitoring`; `docs/tokens.md`), with
+`?template=grafana`. Grafana does not start until that Secret exists. `tools/check-alerts.sh`
+runs the expression with promtool against fake series. Grafana reads the file at start, so a
+change needs `kubectl -n monitoring delete pod -l app=grafana`.
+
 ```
 P=$(openssl rand -base64 18); echo "$P"; kubectl -n monitoring create secret generic grafana-admin --from-literal=password="$P"
 kubectl apply -k install/monitoring/grafana

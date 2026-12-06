@@ -61,6 +61,8 @@ spec:
               value: elasticsearch,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin
             - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/tenyard.json }
             - { name: GOMEMLIMIT, value: 640MiB }
+            - name: NTFY_URL
+              valueFrom: { secretKeyRef: { name: ntfy, key: url } }
           ports: [{ containerPort: 3000, name: http }]
           readinessProbe: { httpGet: { path: /api/health, port: http } }
           securityContext:
@@ -76,11 +78,13 @@ spec:
             - { name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml, readOnly: true }
             - { name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml, readOnly: true }
             - { name: dashboards, mountPath: /var/lib/grafana/dashboards, readOnly: true }
+            - { name: alerting, mountPath: /etc/grafana/provisioning/alerting/alerting.yaml, subPath: alerting.yaml, readOnly: true }
       volumes:
         - { name: data, emptyDir: {} }
         - { name: tmp, emptyDir: {} }
         - { name: provisioning, configMap: { name: grafana-provisioning } }
         - { name: dashboards, configMap: { name: grafana-dashboards } }
+        - { name: alerting, configMap: { name: grafana-alerting } }
 ---
 apiVersion: v1
 kind: Service

@@ -23,5 +23,5 @@ what is here; `install/README.md` how the cluster is built, run and rebuilt.
 - This repo is public: no IP, server or volume id, token or client name in code, commits,
   issues or PRs.
 - Every tool is pinned by version and sha256 in `tools/install.sh`; an image by tag and digest.
-- Before a PR: `tools/check-manifests.sh`, `check-scripts.sh`, `check-secrets.sh` and
-  `check-infra.sh` (the checks of `tenbox.yaml` and CI).
+- Before a PR: `tools/check-manifests.sh`, `check-scripts.sh`, `check-secrets.sh`,
+  `check-infra.sh` and `check-alerts.sh` (the checks of `tenbox.yaml` and CI).
