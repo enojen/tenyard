@@ -1,0 +1,48 @@
+# The one alert of Grafana: a box pod that is Running while its box-processes scrape has no
+# sample (or fails) for 5 minutes. Rule, contact point and policy come from git at every start. The
+# contact point is the ntfy topic of Secret `ntfy` (key `url`, env NTFY_URL of the Grafana pod).
+# tools/check-alerts.sh runs the expr against fake series; it reads the single-line `expr` and `for`.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: box
+    folder: Tenyard
+    interval: 1m
+    rules:
+      - uid: box-processes-scrape-stopped
+        title: Box processes scrape stopped
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'Box pod {{ $labels.pod }} is Running but its box-processes metrics stopped'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: '(kube_pod_status_phase{namespace="tenbox",phase="Running"} == 1 and on(namespace, pod) kube_pod_labels{namespace="tenbox",label_app="tenyard"}) unless on(pod) (up{job="box-processes"} == 1)'
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+contactPoints:
+  - orgId: 1
+    name: ntfy
+    receivers:
+      - uid: ntfy
+        type: webhook
+        settings:
+          url: ${NTFY_URL}?template=grafana
+policies:
+  - orgId: 1
+    receiver: ntfy

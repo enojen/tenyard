@@ -1,0 +1,48 @@
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: a Running box pod with no scrape alerts, the others stay quiet
+    interval: 1m
+    input_series:
+      # scraped: quiet
+      - series: kube_pod_status_phase{namespace="tenbox",pod="scraped",phase="Running"}
+        values: "1x15"
+      - series: kube_pod_labels{namespace="tenbox",pod="scraped",label_app="tenyard"}
+        values: "1x15"
+      - series: up{job="box-processes",pod="scraped"}
+        values: "1x15"
+      # Running, no up sample at all: alerts
+      - series: kube_pod_status_phase{namespace="tenbox",pod="unscraped",phase="Running"}
+        values: "1x15"
+      - series: kube_pod_labels{namespace="tenbox",pod="unscraped",label_app="tenyard"}
+        values: "1x15"
+      # Running, scrape fails (up 0): alerts
+      - series: kube_pod_status_phase{namespace="tenbox",pod="failing",phase="Running"}
+        values: "1x15"
+      - series: kube_pod_labels{namespace="tenbox",pod="failing",label_app="tenyard"}
+        values: "1x15"
+      - series: up{job="box-processes",pod="failing"}
+        values: "0x15"
+      # not Running, no up sample: quiet
+      - series: kube_pod_status_phase{namespace="tenbox",pod="pending",phase="Running"}
+        values: "0x15"
+      - series: kube_pod_labels{namespace="tenbox",pod="pending",label_app="tenyard"}
+        values: "1x15"
+      # Running in the namespace but not a box pod: quiet
+      - series: kube_pod_status_phase{namespace="tenbox",pod="other",phase="Running"}
+        values: "1x15"
+      - series: kube_pod_labels{namespace="tenbox",pod="other",label_app="other"}
+        values: "1x15"
+      # no scrape for 3 minutes only, shorter than the for time: quiet
+      - series: kube_pod_status_phase{namespace="tenbox",pod="starting",phase="Running"}
+        values: "_x7 1x8"
+      - series: kube_pod_labels{namespace="tenbox",pod="starting",label_app="tenyard"}
+        values: "_x7 1x8"
+      - series: up{job="box-processes",pod="starting"}
+        values: "_x10 1x5"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: BoxProcessesScrapeStopped
+        exp_alerts:
+          - exp_labels: { namespace: tenbox, pod: unscraped, phase: Running }
+          - exp_labels: { namespace: tenbox, pod: failing, phase: Running }

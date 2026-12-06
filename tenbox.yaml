@@ -14,5 +14,6 @@ checks:
     scripts: tools/check-scripts.sh
     secrets: tools/check-secrets.sh
     infra: tools/check-infra.sh
+    alerts: tools/check-alerts.sh
 
 id: dnpwi3
