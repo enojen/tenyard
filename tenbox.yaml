@@ -20,3 +20,4 @@ checks:
     check-run: tools/check-check-run.sh
 
 id: dnpwi3
+    worker-agent: tools/check-worker-agent.sh

@@ -13,3 +13,7 @@ configMapGenerator:
     namespace: tenbox
     files: [check-run.sh]
     options: { disableNameSuffixHash: true }
+  - name: worker-agent-script
+    namespace: tenbox
+    files: [worker-agent.sh]
+    options: { disableNameSuffixHash: true }
