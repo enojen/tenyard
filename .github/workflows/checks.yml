@@ -29,3 +29,5 @@ jobs:
         run: tools/check-registry.sh
       - name: BuildKit
         run: tools/check-buildkit.sh
+      - name: Check run
+        run: tools/check-check-run.sh

@@ -1,4 +1,5 @@
-# A box reaches DNS, the egress proxy, buildkitd (a check run builds with buildctl) and the
+# A box reaches DNS, the egress proxy, buildkitd (a check run builds with buildctl), Tenport (a run
+# sends its events and asks for the next run) and the
 # internet, nothing else private: not the cluster API, the nodes, other pods or the cloud metadata
 # endpoint. Ingress stays open, so the procs sidecar
 # is still scraped.
@@ -23,6 +24,10 @@ spec:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
           podSelector: { matchLabels: { app: buildkit } }
       ports: [{ protocol: TCP, port: 1234 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: tenport } }
+          podSelector: { matchLabels: { app: tenport } }
+      ports: [{ protocol: TCP, port: 8080 }]
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
