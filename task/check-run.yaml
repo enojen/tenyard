@@ -1,0 +1,87 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-run-__NAME__-__RUN__
+  labels: { app: tenyard, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: tenyard, box: "true", task: "__TASK__", project: "__PROJECT__", class: __CLASS__ }
+      annotations: { cluster-autoscaler.kubernetes.io/safe-to-evict: "false" }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { fsGroup: 1001, fsGroupChangePolicy: OnRootMismatch }
+      terminationGracePeriodSeconds: 60
+      imagePullSecrets: [{ name: ghcr }]
+      shareProcessNamespace: true
+      initContainers:
+        - name: processes
+          image: ghcr.io/enojen/tenport-procs:2efd83433cccc6cfe4ea7487bdba2ddead48f8fb@sha256:ed1ba3d7ce83ecbd80dc49eeb805d64c0a5e82d8b9578f7c54af2534b5f83ba6
+          restartPolicy: Always
+          args: [--interval-ms, "100"]
+          lifecycle: { preStop: { sleep: { seconds: 15 } } }
+          ports: [{ name: process-metrics, containerPort: 9256 }]
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 8Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: box
+          image: __IMAGE__
+          imagePullPolicy: Always
+          command: [bash, /etc/tenyard/check-run/check-run.sh]
+          securityContext:
+            runAsUser: 1001
+            runAsGroup: 1001
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          env:
+            - { name: TENBOX_TASK, value: "__TASK__" }
+            - { name: TENBOX_PROJECT, value: "__PROJECT__" }
+            - { name: TENBOX_PROJECT_ID, value: "__PROJECT_ID__" }
+            - { name: TENBOX_REPO, value: "__REPO__" }
+            - { name: TENBOX_SHA, value: "__SHA__" }
+            - { name: TENBOX_SETUP, value: "__SETUP__" }
+            - name: TENBOX_CHECKS
+              value: |-
+                __CHECKS__
+            - { name: TENBOX_BUILD_IMAGE, value: "__BUILD_IMAGE__" }
+            - name: GITHUB_TOKEN
+              valueFrom: { secretKeyRef: { name: task-__NAME__-__RUN__-placeholder, key: placeholder } }
+            - { name: TENBOX_INJECTOR_CA, value: /etc/tenyard/injector/ca.crt }
+            - { name: TENPORT_URL, value: "http://tenport.tenport.svc.cluster.local:8080" }
+            - name: TENPORT_TOKEN
+              valueFrom: { secretKeyRef: { name: task-__NAME__-__RUN__-token, key: token } }
+            - { name: HTTPS_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
+            - { name: HTTP_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
+            - { name: NO_PROXY, value: "localhost,127.0.0.1,::1,buildkitd.buildkit.svc.cluster.local,tenport.tenport.svc.cluster.local" }
+            - { name: NODE_USE_ENV_PROXY, value: "1" }
+          resources:
+            requests: { cpu: __CPU__, memory: __MEMORY__, ephemeral-storage: 1Gi }
+            limits: { memory: __MEMORY__, ephemeral-storage: 12Gi }
+          volumeMounts:
+            - { name: home, mountPath: /home/tenbox }
+            - { name: injector-ca, mountPath: /etc/tenyard/injector, readOnly: true }
+            - { name: check-run-script, mountPath: /etc/tenyard/check-run, readOnly: true }
+            - { name: buildkit-client, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: home
+          emptyDir: { sizeLimit: 8Gi }
+        - name: injector-ca
+          configMap: { name: injector-ca }
+        - name: check-run-script
+          configMap: { name: check-run-script }
+        - name: buildkit-client
+          secret: { secretName: buildkit-client }

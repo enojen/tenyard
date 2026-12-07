@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+script="$root/task/check-run.sh"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+stubs="$tmp/stubs"
+mkdir -p "$stubs"
+for name in git buildctl tenbox sleep; do
+  cat > "$stubs/$name" << 'EOF'
+#!/usr/bin/env bash
+echo "$(basename "$0") $*" >> "$CASE_DIR/calls"
+failures="$CASE_DIR/clone-failures"
+case "$(basename "$0") $*" in
+  "git "*" fetch "*)
+    [ -s "$failures" ] || exit 0
+    remaining="$(cat "$failures")"
+    [ "$remaining" -gt 0 ] || exit 0
+    echo $((remaining - 1)) > "$failures"
+    exit 128
+    ;;
+  "buildctl "*" build "*) [ ! -e "$CASE_DIR/build-fails" ] || exit 1 ;;
+esac
+EOF
+  chmod +x "$stubs/$name"
+done
+cat > "$stubs/curl" << 'EOF'
+#!/usr/bin/env bash
+echo "curl $*" >> "$CASE_DIR/calls"
+cat > "$CASE_DIR/event.json"
+EOF
+chmod +x "$stubs/curl"
+printf 'injector ca\n' > "$tmp/injector-ca.crt"
+
+failed=0
+fail() {
+  echo "FAIL $case_name: $1" >&2
+  failed=1
+}
+
+event() { jq -r "$1" "$CASE_DIR/event.json"; }
+called() { grep -c -- "$1" "$CASE_DIR/calls" || true; }
+
+expect_event() {
+  local ok="$1" summary="$2"
+  [ "$(event '.[0].type')" = check.finished ] || fail "type is $(event '.[0].type')"
+  [ "$(event '.[0].ok')" = "$ok" ] || fail "ok is $(event '.[0].ok'), want $ok"
+  [[ "$(event '.[0].summary')" == *"$summary"* ]] || fail "summary is '$(event '.[0].summary')', want '$summary'"
+  [ "$(event '[.[0].project, .[0].task, .[0].sha, .[0].tier] | join(" ")')" = "p1 TEN-1 abc123 full" ] || fail "fields are wrong: $(event '.[0]')"
+  [ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run once"
+}
+
+# shellcheck disable=SC2016
+run_case() {
+  case_name="$1"
+  shift
+  CASE_DIR="$tmp/$case_name"
+  mkdir -p "$CASE_DIR/home"
+  export CASE_DIR
+  if ! env -i PATH="$stubs:$PATH" HOME="$CASE_DIR/home" CASE_DIR="$CASE_DIR" \
+    GITHUB_TOKEN=tbxph_test TENBOX_INJECTOR_CA="$tmp/injector-ca.crt" \
+    TENBOX_TASK=TEN-1 TENBOX_PROJECT=demo TENBOX_PROJECT_ID=p1 TENBOX_REPO=owner/demo TENBOX_SHA=abc123 \
+    TENBOX_SETUP='echo setup >> "$CASE_DIR/order"' \
+    TENBOX_CHECKS=$'unit=echo unit >> "$CASE_DIR/order"\nlint=echo lint >> "$CASE_DIR/order"' \
+    TENBOX_BUILD_IMAGE=yes TENPORT_URL=http://tenport.test TENPORT_TOKEN=run-token \
+    "$@" bash "$script" > "$CASE_DIR/log" 2>&1; then
+    fail "the script exited with an error: $(tail -5 "$CASE_DIR/log")"
+  fi
+}
+
+run_case green
+expect_event true "all 2 check(s) pass"
+[[ "$(event '.[0].summary')" == *"registry.registry.svc.cluster.local:5000/demo:abc123"* ]] || fail "summary has no image"
+[ "$(tr '\n' ' ' < "$CASE_DIR/order")" = "setup unit lint " ] || fail "order is $(tr '\n' ' ' < "$CASE_DIR/order")"
+grep -q "buildctl --addr tcp://buildkitd.buildkit.svc.cluster.local:1234" "$CASE_DIR/calls" || fail "buildctl has no daemon address"
+for arg in HTTPS_PROXY HTTP_PROXY https_proxy http_proxy; do
+  grep -q "build-arg:$arg=http://proxy.egress.svc.cluster.local:3130" "$CASE_DIR/calls" || fail "no build arg $arg of port 3130"
+done
+grep -q "name=registry.registry.svc.cluster.local:5000/demo:abc123,push=true" "$CASE_DIR/calls" || fail "no push of the image"
+grep -q "Authorization: Bearer run-token" "$CASE_DIR/calls" || fail "no run token"
+grep -q "http://tenport.test/events" "$CASE_DIR/calls" || fail "no post to /events"
+grep -q "fetch --quiet --depth 1 https://x-access-token:tbxph_test@github.com/owner/demo.git abc123" "$CASE_DIR/calls" || fail "no fetch of the sha"
+
+run_case red-check TENBOX_CHECKS=$'unit=exit 3\nlint=echo lint >> "$CASE_DIR/order"'
+expect_event false "unit failed"
+[ "$(tr '\n' ' ' < "$CASE_DIR/order")" = "setup lint " ] || fail "lint did not run after a red unit: $(cat "$CASE_DIR/order")"
+[ "$(called 'buildctl.* build ')" = 0 ] || fail "an image was built after a red check"
+
+CASE_DIR="$tmp/clone-never-works"
+mkdir -p "$CASE_DIR"
+echo 100 > "$CASE_DIR/clone-failures"
+run_case clone-never-works
+expect_event false "clone of owner/demo at abc123 failed"
+[ "$(called 'sleep')" -ge 5 ] || fail "the clone did not retry"
+[ ! -e "$CASE_DIR/order" ] || fail "setup ran without a clone"
+
+CASE_DIR="$tmp/clone-third-try"
+mkdir -p "$CASE_DIR"
+echo 2 > "$CASE_DIR/clone-failures"
+run_case clone-third-try
+expect_event true "all 2 check(s) pass"
+[ "$(called ' fetch ')" = 3 ] || fail "fetch ran $(called ' fetch ') times, want 3"
+
+run_case red-setup TENBOX_SETUP='exit 7'
+expect_event false "setup failed with exit 7"
+[ ! -e "$CASE_DIR/order" ] || fail "a check ran after a failed setup"
+
+CASE_DIR="$tmp/red-build"
+mkdir -p "$CASE_DIR"
+: > "$CASE_DIR/build-fails"
+run_case red-build
+expect_event false "image build failed"
+
+run_case no-image TENBOX_BUILD_IMAGE=no
+expect_event true "all 2 check(s) pass"
+[ "$(called 'buildctl')" = 0 ] || fail "buildctl ran for a run that wants no image"
+
+run_case twice-first
+first="$(event '.[0] | del(.id, .at)')"
+run_case twice-first
+[ "$(event '.[0] | del(.id, .at)')" = "$first" ] || fail "a second run gave another result"
+
+exit "$failed"
