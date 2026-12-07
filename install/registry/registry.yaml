@@ -3,8 +3,14 @@
 # network, and git builds the images again, so they are not in the backup. An image is named
 # registry.registry.svc.cluster.local:5000/<project>:<sha>. The Service has a fixed address, as the
 # containerd of a node does not read the cluster DNS: registries.yaml of install/registry maps the
-# name to it on each node, and nothing else holds the address. Only the BuildKit pods and the nodes reach it. The
-# users, what they may do and how long a tag stays are in config.json.
+# name to it on each node, and nothing else holds the address. The users, what they may do and how
+# long a tag stays are in config.json.
+# The network policy cannot tell a node from a pod: over flannel a pull from a remote node arrives
+# from the flannel address of that node, in the pod range (10.42.0.0/16), not from the node
+# subnet (10.1.0.0/24), and the pods of BuildKit are in the pod range too. So any pod can reach
+# the registry. What protects it is the logins (an anonymous request gets 401, `node` only reads)
+# and the egress policy of the tenbox namespace: a box reaches DNS and the proxy only, and the
+# proxy refuses private addresses.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: { name: registry, namespace: registry }
@@ -71,4 +77,5 @@ spec:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
           podSelector: { matchLabels: { app: buildkit } }
         - ipBlock: { cidr: 10.1.0.0/24 }
+        - ipBlock: { cidr: 10.42.0.0/16 }
       ports: [{ protocol: TCP, port: 5000 }]

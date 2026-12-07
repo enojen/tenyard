@@ -592,7 +592,7 @@ the cluster's network; git builds the images again, so they are not in the backu
 is `registry.registry.svc.cluster.local:5000` (plain HTTP, inside the cluster only): an image is
 `registry.registry.svc.cluster.local:5000/<project>:<sha>`, and pods reach it through the cluster
 DNS. It has a fixed ClusterIP too, as the containerd of a node does not read the cluster DNS: the
-`registries.yaml` of each node maps the name to it. Its network policy admits the nodes (10.1.0.0/24) and the pods `app: buildkit` of namespace `buildkit`. The
+`registries.yaml` of each node maps the name to it. Its network policy admits the node subnet (10.1.0.0/24) and the pod range (10.42.0.0/16), as a pull from a remote node arrives from a flannel address in the pod range: any pod can reach it, and the logins and the egress policy of the boxes protect it (the comment of `registry.yaml`). The
 users and what they may do are in `config.json`: `buildkit` reads, pushes and overwrites a tag,
 `node` only reads, nobody else gets in. A tag that was neither pushed nor pulled in 7 days goes,
 untagged manifests after 24 hours.

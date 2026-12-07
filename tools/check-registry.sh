@@ -91,7 +91,7 @@ grep -q 'registries.yaml' "$root/install/autoscaler/worker-cloud-init.yaml" || {
 grep -q 'registries.yaml' "$dir/server-registries.sh" || { echo "server-registries.sh: no registries.yaml" >&2; failed=1; }
 
 policy="$(awk '/^kind: NetworkPolicy$/ { found = 1 } found' "$dir/registry.yaml")"
-for rule in 'policyTypes: \[Ingress\]' 'app: buildkit' 'cidr: 10.1.0.0/24'; do
+for rule in 'policyTypes: \[Ingress\]' 'app: buildkit' 'cidr: 10.1.0.0/24' 'cidr: 10.42.0.0/16'; do
   grep -q "$rule" <<< "$policy" || { echo "registry.yaml: the network policy has no $rule" >&2; failed=1; }
 done
 
