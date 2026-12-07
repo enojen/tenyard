@@ -27,3 +27,5 @@ jobs:
         run: tools/check-alerts.sh
       - name: Registry
         run: tools/check-registry.sh
+      - name: BuildKit
+        run: tools/check-buildkit.sh

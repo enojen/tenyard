@@ -108,7 +108,9 @@ spec:
   podSelector: { matchLabels: { app: proxy } }
   policyTypes: [Ingress, Egress]
   ingress:
-    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: tenbox } } }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: tenbox } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
       ports: [{ protocol: TCP, port: 3128 }]
   egress:
     - to:

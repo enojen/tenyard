@@ -16,5 +16,6 @@ checks:
     infra: tools/check-infra.sh
     alerts: tools/check-alerts.sh
     registry: tools/check-registry.sh
+    buildkit: tools/check-buildkit.sh
 
 id: dnpwi3

@@ -47,3 +47,10 @@ kind: Namespace
 metadata:
   name: registry
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
+---
+# The BuildKit daemon of the check runs (install/buildkit).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: buildkit
+  annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }

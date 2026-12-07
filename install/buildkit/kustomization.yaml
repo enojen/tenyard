@@ -1,0 +1,9 @@
+# The BuildKit daemon: one buildkitd with its cache on its own volume, 0 replicas until a check
+# run needs it. Its certificates and the registry login are the Secrets of secrets/buildkit/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [buildkit.yaml]
+configMapGenerator:
+  - name: buildkit
+    namespace: buildkit
+    files: [buildkitd.toml, nginx.conf=registry-proxy.conf]

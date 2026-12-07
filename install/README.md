@@ -9,7 +9,7 @@ them, so pods see 3 cores and about 6 GB.
 
 Every object of the cluster that lives in git has one kustomization per component under
 `install/`: `cluster` (every namespace, the LimitRange and the box egress policy), `ccm`, `csi`, `autoscaler`,
-`monitoring` (with VictoriaLogs, Grafana and its tailnet node), `egress`, `tetragon`, `server`, `registry` and `backup`. An upstream file (the
+`monitoring` (with VictoriaLogs, Grafana and its tailnet node), `egress`, `tetragon`, `server`, `registry`, `buildkit` and `backup`. An upstream file (the
 CSI driver, the CCM, Tetragon's chart output) is kept as its release ships it, and every change to it is a patch next to
 it.
 
@@ -610,6 +610,63 @@ install/registry/server-registries.sh <server ssh host>
 users. The first image to try: push with the `buildkit` password from `secrets/registry/`, then
 run a pod with `image: registry.registry.svc.cluster.local:5000/<name>:<tag>` on a new worker.
 
+## BuildKit
+
+One BuildKit daemon (`install/buildkit/`) builds the project images of the check runs and keeps
+its cache on its own volume: 50 GiB of `hcloud-volumes`, which outlives the pod and the node, so
+every build is warm and no cache goes to or comes from a registry. The StatefulSet `buildkitd` in
+namespace `buildkit` has 0 replicas; Tenport sets 1 when a check run needs it and 0 after an idle
+time, and the autoscaler removes the empty node. The garbage collection keeps the cache under
+40 GB (`buildkitd.toml`).
+
+- It runs rootless, as in the trial: `--oci-worker-no-process-sandbox`, `seccompProfile` and
+  `appArmorProfile` `Unconfined`, user 1000. Only this pod has these settings. The known risk: a
+  build step can signal other processes of the daemon, so one build can stop another. All projects
+  have one owner today; a daemon per owner is a later change.
+- It listens on `buildkitd.buildkit.svc.cluster.local:1234` with mutual TLS. The Secret
+  `buildkit/tls` holds the CA and the server certificate, the Secret `tenbox/buildkit-client` the
+  CA and the client certificate. A Job in `tenbox` mounts the second and runs
+  `buildctl --addr tcp://buildkitd.buildkit.svc.cluster.local:1234 --tlscacert ... --tlscert ...
+  --tlskey ... build ... --output type=image,name=registry.registry.svc.cluster.local:5000/<project>:<sha>,push=true,registry.insecure=true`.
+  The Job sets `NO_PROXY` to `buildkitd.buildkit.svc.cluster.local` besides its own list, or
+  `buildctl` goes to the egress proxy, and it passes `HTTPS_PROXY` as a build argument
+  (`--opt build-arg:HTTPS_PROXY=...`), so the steps of a build reach the internet through the
+  proxy. The daemon has `HTTPS_PROXY` for the image pulls of the base images.
+- buildkitd cannot hold a registry login: `buildctl` sends the login of its own docker config. To
+  keep the password out of the Job, the pod has a second container, `registry-proxy` (nginx), that
+  adds the `buildkit` login: `hostAliases` map the registry name to 127.0.0.1 in the pod, and the
+  proxy there forwards to the registry (its name with a trailing dot, which skips `/etc/hosts`). The
+  login is the Secret `buildkit/registry-login`, the nginx line `proxy_set_header Authorization
+  "Basic <base64 of buildkit:password>";` in the key `authorization.conf`. Make it with the key,
+  without printing the password:
+
+```
+export SOPS_AGE_KEY_FILE=~/.config/tenyard/age.key
+{ printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: registry-login\n  namespace: buildkit\nstringData:\n  authorization.conf: |\n    proxy_set_header Authorization "Basic '
+  printf 'buildkit:%s' "$(.tools/bin/sops decrypt --extract '["data"]["password"]' secrets/registry/buildkit.sops.yaml | base64 -d)" | base64 -w0
+  printf '";\n'; } \
+  | .tools/bin/sops encrypt --filename-override secrets/buildkit/registry-login.sops.yaml \
+      --input-type yaml --output-type yaml /dev/stdin > secrets/buildkit/registry-login.sops.yaml
+```
+
+  Run it again after a new `buildkit` password of the registry.
+- The network policy of the namespace admits `tenbox` only, and lets the pod reach DNS, the
+  registry and the egress proxy. The policy `box-egress` of `tenbox` lets a box reach this port,
+  and the policy of the egress proxy admits the namespace `buildkit`.
+- The certificates are valid for 10 years. To make them again: a CA, a server certificate and a
+  client certificate with the name `buildkitd.buildkit.svc.cluster.local` in the subject
+  alternative name (`openssl req -x509`, `openssl x509 -req -extfile`), and encrypt both Secrets
+  as in "Secrets". The CA key is not kept.
+
+`tools/check-buildkit.sh` starts zot, the proxy and buildkitd in containers (the daemon as root,
+as the host may refuse user namespaces to a container), builds an image with `buildctl` that has no
+registry password, and checks that the image is in the registry and that a client of another CA or
+with no certificate is refused.
+
+Not measured yet (they need the cluster after the merge): the time from 0 to 1 replica until the
+daemon answers, whether the daemon fits next to a worker agent on one `box-cpx32`, the Tenport
+build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 and back.
+
 ## Backups
 
 The CronJob `offsite-backup` (`install/backup/`) runs at 03:30 UTC on the control-plane server
@@ -763,4 +820,6 @@ hcloud server rebuild --image <snapshot id> <server>
 | procs (box sidecar) | enojen/tenport commit and digest, `task/job.yaml` |
 | tenbox server | enojen/tenbox commit and digest, `install/server/server.yaml` |
 | zot (registry) | v2.1.24, `install/registry/registry.yaml` |
+| BuildKit | v0.35.1 rootless, `install/buildkit/buildkit.yaml` |
+| nginx (registry proxy of BuildKit) | 1.28 unprivileged, `install/buildkit/buildkit.yaml` |
 | kubectl on the computer | v1.36.5 |
