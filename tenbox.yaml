@@ -18,6 +18,6 @@ checks:
     registry: tools/check-registry.sh
     buildkit: tools/check-buildkit.sh
     check-run: tools/check-check-run.sh
+    worker-agent: tools/check-worker-agent.sh
 
 id: dnpwi3
-    worker-agent: tools/check-worker-agent.sh
