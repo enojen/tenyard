@@ -126,6 +126,17 @@
         },
         "refresh": 2,
         "sort": 1
+      },
+      {
+        "name": "prices",
+        "label": "hourly list price of each server type, EUR (Hetzner API, hel1, 2026-12-07)",
+        "type": "constant",
+        "hide": 2,
+        "query": "union(label_set(vector(0.0136), \"label_node_kubernetes_io_instance_type\", \"cx33\"), label_set(vector(0.0256), \"label_node_kubernetes_io_instance_type\", \"cx43\"), label_set(vector(0.0481), \"label_node_kubernetes_io_instance_type\", \"cpx32\"), label_set(vector(0.0945), \"label_node_kubernetes_io_instance_type\", \"cpx42\"))",
+        "current": {
+          "text": "union(label_set(vector(0.0136), \"label_node_kubernetes_io_instance_type\", \"cx33\"), label_set(vector(0.0256), \"label_node_kubernetes_io_instance_type\", \"cx43\"), label_set(vector(0.0481), \"label_node_kubernetes_io_instance_type\", \"cpx32\"), label_set(vector(0.0945), \"label_node_kubernetes_io_instance_type\", \"cpx42\"))",
+          "value": "union(label_set(vector(0.0136), \"label_node_kubernetes_io_instance_type\", \"cx33\"), label_set(vector(0.0256), \"label_node_kubernetes_io_instance_type\", \"cx43\"), label_set(vector(0.0481), \"label_node_kubernetes_io_instance_type\", \"cpx32\"), label_set(vector(0.0945), \"label_node_kubernetes_io_instance_type\", \"cpx42\"))"
+        }
       }
     ]
   },
@@ -498,7 +509,7 @@
     {
       "type": "stat",
       "title": "Machine cost",
-      "description": "The list price of every machine and task volume times the minutes it was up, summed. The bill counts started hours: see `tenbox-server costs`.",
+      "description": "The list price of every machine times the time its node was up, summed (the table of the dashboard variable prices). Hetzner bills every started hour, so the bill is a little higher.",
       "id": 10,
       "datasource": {
         "type": "prometheus",
@@ -519,7 +530,7 @@
           "refId": "A",
           "instant": true,
           "range": false,
-          "expr": "(sum((tlast_over_time(tenbox_node_price_eur_hourly[$__range]) - tfirst_over_time(tenbox_node_price_eur_hourly[$__range])) * last_over_time(tenbox_node_price_eur_hourly[$__range])) + (sum((tlast_over_time(tenbox_volume_price_eur_hourly[$__range]) - tfirst_over_time(tenbox_volume_price_eur_hourly[$__range])) * last_over_time(tenbox_volume_price_eur_hourly[$__range])) or vector(0))) / 3600"
+          "expr": "sum((tlast_over_time(kube_node_labels[$__range]) - tfirst_over_time(kube_node_labels[$__range])) * on (label_node_kubernetes_io_instance_type) group_left () $prices) / 3600"
         }
       ],
       "fieldConfig": {
@@ -569,7 +580,7 @@
           "refId": "A",
           "instant": true,
           "range": false,
-          "expr": "((sum((tlast_over_time(tenbox_node_price_eur_hourly[$__range]) - tfirst_over_time(tenbox_node_price_eur_hourly[$__range])) * last_over_time(tenbox_node_price_eur_hourly[$__range])) + (sum((tlast_over_time(tenbox_volume_price_eur_hourly[$__range]) - tfirst_over_time(tenbox_volume_price_eur_hourly[$__range])) * last_over_time(tenbox_volume_price_eur_hourly[$__range])) or vector(0))) / 3600) / (count(count by (label_task) (max_over_time(kube_pod_labels{namespace=\"tenbox\", label_app=\"tenyard\", label_task!=\"\"}[$__range]))))"
+          "expr": "(sum((tlast_over_time(kube_node_labels[$__range]) - tfirst_over_time(kube_node_labels[$__range])) * on (label_node_kubernetes_io_instance_type) group_left () $prices) / 3600) / (count(count by (label_task) (max_over_time(kube_pod_labels{namespace=\"tenbox\", label_app=\"tenyard\", label_task!=\"\"}[$__range]))))"
         }
       ],
       "fieldConfig": {
@@ -816,7 +827,7 @@
     {
       "type": "timeseries",
       "title": "Cost per hour (EUR)",
-      "description": "What the machines that are up cost per hour, stacked: the list price of each one. Hetzner bills every started hour; the exact paid euros are in `tenbox-server costs`.",
+      "description": "What the machines that are up cost per hour, stacked: the list price of each one (the table of the dashboard variable prices). Hetzner bills every started hour.",
       "id": 17,
       "datasource": {
         "type": "prometheus",
@@ -834,8 +845,8 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (node, server_type) (tenbox_node_price_eur_hourly{node=~\"$node\"})",
-          "legendFormat": "{{node}} ({{server_type}})",
+          "expr": "sum by (node, label_node_kubernetes_io_instance_type) (kube_node_labels{node=~\"$node\"} * on (label_node_kubernetes_io_instance_type) group_left () $prices)",
+          "legendFormat": "{{node}} ({{label_node_kubernetes_io_instance_type}})",
           "refId": "A"
         }
       ],
