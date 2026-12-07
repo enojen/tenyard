@@ -630,9 +630,13 @@ removes the empty node. A new cluster starts with 1 replica until Tenport sets 0
   `buildctl --addr tcp://buildkitd.buildkit.svc.cluster.local:1234 --tlscacert ... --tlscert ...
   --tlskey ... build ... --output type=image,name=registry.registry.svc.cluster.local:5000/<project>:<sha>,push=true,registry.insecure=true`.
   The Job sets `NO_PROXY` to `buildkitd.buildkit.svc.cluster.local` besides its own list, or
-  `buildctl` goes to the egress proxy, and it passes `HTTPS_PROXY` as a build argument
-  (`--opt build-arg:HTTPS_PROXY=...`), so the steps of a build reach the internet through the
-  proxy. The daemon has `HTTPS_PROXY` for the image pulls of the base images.
+  `buildctl` goes to the egress proxy. The build steps run in the pod of the daemon, so a check
+  runtime passes the build args `HTTPS_PROXY` and `HTTP_PROXY`, each also in lowercase
+  (`--opt build-arg:HTTPS_PROXY=http://proxy.egress.svc.cluster.local:3130` and so on), to
+  `buildctl`. Port 3130 of the proxy (named `buildkit`) never goes to the injector: `github.com`
+  is reached direct, with GitHub's own certificate, which a clean build container trusts. A box
+  keeps port 3128, so it cannot skip the injector. The daemon uses port 3130 too, for the image
+  pulls of the base images.
 - buildkitd cannot hold a registry login: `buildctl` sends the login of its own docker config. To
   keep the password out of the Job, the pod has a second container, `registry-proxy` (nginx), that
   adds the `buildkit` login: `hostAliases` map the registry name to 127.0.0.1 in the pod, and the
@@ -653,7 +657,7 @@ export SOPS_AGE_KEY_FILE=~/.config/tenyard/age.key
   Run it again after a new `buildkit` password of the registry.
 - The network policy of the namespace admits `tenbox` only, and lets the pod reach DNS, the
   registry and the egress proxy. The policy `box-egress` of `tenbox` lets a box reach this port,
-  and the policy of the egress proxy admits the namespace `buildkit`.
+  and the policy of the egress proxy admits the namespace `buildkit` to port 3130 only.
 - The certificates are valid for 10 years. To make them again: a CA, a server certificate and a
   client certificate with the name `buildkitd.buildkit.svc.cluster.local` in the subject
   alternative name (`openssl req -x509`, `openssl x509 -req -extfile`), and encrypt both Secrets
