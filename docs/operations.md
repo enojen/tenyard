@@ -35,7 +35,7 @@ flux diff kustomization apps --path clusters/tenyard/apps   # what a change on t
 Without `kubectl`, GitHub shows it: Flux's notification controller sets a commit status on each
 commit of `main` for each layer, `kustomization/<layer>/...`, next to the CI checks: success when
 the layer applied that commit, failure when it did not (`clusters/tenyard/flux-system/notifications.yaml`,
-token in `flux-system/github-status`, `docs/tokens.md`).
+as the GitHub App `tenyard-flux`, key in `flux-system/github-status`, `docs/tokens.md`).
 
 Flux on a new cluster, once (after `kubectl` works; the age key is its one Secret by hand):
 

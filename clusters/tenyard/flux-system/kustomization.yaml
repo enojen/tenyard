@@ -1,7 +1,7 @@
 # Flux itself: its source, kustomize and notification controllers (gotk-components.yaml, from
 # `flux install --export --components=source-controller,kustomize-controller,notification-controller --network-policy=true`,
 # never edited by hand), what it syncs (gotk-sync.yaml): main of this repo, every minute, and
-# its commit status on GitHub for each layer (notifications.yaml, token in Secret github-status).
+# its commit status on GitHub for each layer (notifications.yaml, as the GitHub App tenyard-flux, key in Secret github-status).
 # The patch keeps the controllers on the control-plane server: on a worker they would hold it up
 # when the autoscaler wants it gone.
 apiVersion: kustomize.config.k8s.io/v1beta1
