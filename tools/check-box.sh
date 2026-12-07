@@ -20,6 +20,7 @@ fail() {
 buildkit_image="$(sed -n 's/^ *image: \(moby\/buildkit:.*\)$/\1/p' "$root/install/buildkit/buildkit.yaml")"
 [ -n "$buildkit_image" ] || { echo "buildkit.yaml: no image of the daemon" >&2; exit 1; }
 grep -qx "FROM $buildkit_image AS buildkit" "$dockerfile" || fail "box/Dockerfile does not take buildctl from $buildkit_image, the image of buildkitd"
+grep -qE '^FROM ubuntu:24.04@sha256:[0-9a-f]{64}$' "$dockerfile" || fail "box/Dockerfile does not pin the base image by tag and digest"
 grep -q 'COPY --from=buildkit /usr/bin/buildctl ' "$dockerfile" || fail "box/Dockerfile does not copy buildctl from the buildkit stage"
 if grep -q ':latest' "$workflow"; then fail "the box workflow names :latest: the tag is immutable"; fi
 if grep -q 'docker push' "$workflow" && ! grep -q "github.ref == 'refs/heads/main'" "$workflow"; then fail "the box workflow pushes without checking that the ref is main"; fi
