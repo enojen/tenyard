@@ -31,3 +31,5 @@ jobs:
         run: tools/check-buildkit.sh
       - name: Check run
         run: tools/check-check-run.sh
+      - name: Worker agent
+        run: tools/check-worker-agent.sh

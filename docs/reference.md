@@ -5,21 +5,21 @@ cluster is built, run and rebuilt; `docs/numbers.md` holds the measurements.
 
 ## One run: `run/`
 
-One agent run is one Job: the box image, one tenbox command, the task's home on
-`/home/tenbox` (an `emptyDir` of at most 8 GiB on the node's disk), the secrets as env. The box
-downloads the task archive from the bucket at boot and uploads the home at its end, without
-`node_modules` and the package caches, so the next run of the task continues from it; the pod
-ends when the command and the claude session it left behind are done. The agent fills the
-`__X__` fields of `run/job.yaml`, with two presigned URLs of the task's archive
-(`__ARCHIVE_GET__`, `__ARCHIVE_PUT__`) and the project's `setup` (`__SETUP__`), and posts it to the
-cluster API; the bucket key stays with the agent. The archives live in the bucket
-`tenbox-enojen` under `tasks/<project id>/<task>.tar.zst`, and a rule deletes an archive 30 days
-after its last upload (S3 `PUT /tenbox-enojen?lifecycle`, `Filter: Prefix tasks/`,
-`Expiration: Days 30`), so a task that is never closed leaves nothing behind for long. The agent's
-computer needs `TENBOX_BUCKET=https://hel1.your-objectstorage.com/tenbox-enojen`,
-`TENBOX_BUCKET_REGION=hel1`, and the keys of `backup/backup-bucket` as `TENBOX_BUCKET_KEY`
-and `TENBOX_BUCKET_SECRET`. Tenbox does it with
-`tenbox machine run` (tenbox `docs/reference.md`, "Machines"):
+One agent run is one Job: the box image, one tenbox command, the home on `/home/tenbox` (an
+`emptyDir` of at most 8 GiB on the node's disk), the secrets as env. There is no task archive:
+git holds the code and Tenport holds the events. `run/worker-agent.sh` (the ConfigMap
+`worker-agent-script` of namespace `tenbox`) is the box's command. It trusts the injector CA,
+writes the claude login (mode 600) and `~/.claude.json`, installs the Tenbox plugin of the image
+(`/opt/tenbox`) for the user, sets the git name and email and the run placeholder (`GITHUB_TOKEN`)
+as the token for github.com, clones the repository at the base to `~/wt/<project>/main` (it stops
+with a log line when `tenbox.yaml` is not tracked there), and runs `TENBOX_CMD` there with the
+project's variables (`TENBOX_ENV`) and the env a box needs. Then it waits while a claude session
+of this run works (idle for 1 minute ends the wait), and then until the Tenbox outbox
+(`~/.tenbox/<project id>/outbox`) is empty, at most 10 minutes: past that it logs the events that
+are left. Last it removes the logins and exits with the command's exit code. The run token is
+`TENPORT_TOKEN`, read from the Secret `task-<name>-<run>-token`. The agent fills the `__X__` fields
+of `run/job.yaml` and posts it to the cluster API.
+`tools/check-worker-agent.sh` runs the script against stubs.
 
 ```
 tenbox machine run TEN-451 -- tenbox start TEN-451
@@ -35,7 +35,7 @@ starts there in about 2 minutes instead of 20 s (`docs/numbers.md`); a worker wi
 goes after 50 minutes, counted from its last box, not from its billed hour (#33 changes that;
 `docs/operations.md`, "Workers").
 
-The box runs as `tenbox` (uid 1001), not root, with no privilege escalation, no capabilities
+The box runs as `tenbox` (uid 1000), not root, with no privilege escalation, no capabilities
 and the runtime's default seccomp profile; the pod's `fsGroup` gives a new volume to its group.
 A pod of namespace `tenbox` reaches DNS and the internet only: the NetworkPolicy `box-egress`
 (`clusters/tenyard/cluster/networkpolicy.yaml`) drops its traffic to the private ranges, the link-local
@@ -49,7 +49,7 @@ The box goes out through the egress proxy, Squid in namespace `egress` (`apps/eg
 Job sets `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` (localhost, for the services of a test),
 `NODE_USE_ENV_PROXY` (Node's own `fetch` reads no proxy without it), `DISABLE_TELEMETRY` and
 `DISABLE_ERROR_REPORTING` (no claude telemetry out of the box;
-`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` would also turn off Remote Control), and boot.sh passes
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` would also turn off Remote Control), and `worker-agent.sh` passes
 them to the run. The proxy lets every request out today, except to the private ranges
 and to ports other than 80 and 443, and writes one JSON line per request to VictoriaLogs
 (`stream:egress`): time, the box's pod IP, method, host, port, status, Squid's result, bytes each
@@ -64,7 +64,7 @@ with a leaf of its own CA and writes the run's real token in place of the run pl
 (`tbxph_...`) in `Authorization`; it asks Tenport for that token (`POST /run-credentials`
 with its own token), so only a placeholder of Tenport's Jobs gets one. Any other `Authorization` passes as it is, and it never reads a body. The box
 trusts the CA through the ConfigMap `injector-ca` of namespace `tenbox`, mounted at
-`/etc/tenyard/injector/ca.crt` and named by `TENBOX_INJECTOR_CA`: boot.sh adds it to the system
+`/etc/tenyard/injector/ca.crt` and named by `TENBOX_INJECTOR_CA`: `worker-agent.sh` adds it to the system
 roots for git, gh, curl, node and bun. The CA's name constraints allow only these four names (and
 names under them), so its key cannot stand in for another site. The injector starts before Squid
 and its readiness is the pod's: a pod whose injector is down leaves the Service, so Squid never
