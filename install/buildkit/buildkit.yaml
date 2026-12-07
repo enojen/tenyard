@@ -36,8 +36,8 @@ spec:
           image: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
           args: [--config, /etc/buildkit/buildkitd.toml, --oci-worker-no-process-sandbox]
           env:
-            - { name: HTTPS_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
-            - { name: HTTP_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
+            - { name: HTTPS_PROXY, value: http://proxy.egress.svc.cluster.local:3130 }
+            - { name: HTTP_PROXY, value: http://proxy.egress.svc.cluster.local:3130 }
             - { name: NO_PROXY, value: "localhost,127.0.0.1,::1,registry.registry.svc.cluster.local" }
           ports: [{ containerPort: 1234, name: buildkitd }]
           securityContext:
@@ -107,4 +107,4 @@ spec:
     - to:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: egress } }
           podSelector: { matchLabels: { app: proxy } }
-      ports: [{ protocol: TCP, port: 3128 }]
+      ports: [{ protocol: TCP, port: 3130 }]

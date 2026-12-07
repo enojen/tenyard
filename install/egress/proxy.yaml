@@ -58,7 +58,7 @@ spec:
         - name: squid
           image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
           command: [squid, -N, -f, /config/squid.conf]
-          ports: [{ containerPort: 3128, name: proxy }]
+          ports: [{ containerPort: 3128, name: proxy }, { containerPort: 3130, name: buildkit }]
           securityContext:
             runAsUser: 13
             runAsGroup: 13
@@ -99,7 +99,7 @@ kind: Service
 metadata: { name: proxy, namespace: egress }
 spec:
   selector: { app: proxy }
-  ports: [{ port: 3128, targetPort: proxy, name: proxy }]
+  ports: [{ port: 3128, targetPort: proxy, name: proxy }, { port: 3130, targetPort: buildkit, name: buildkit }]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -110,8 +110,10 @@ spec:
   ingress:
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: tenbox } }
-        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
       ports: [{ protocol: TCP, port: 3128 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
+      ports: [{ protocol: TCP, port: 3130 }]
   egress:
     - to:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
