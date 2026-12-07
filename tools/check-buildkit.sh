@@ -126,5 +126,9 @@ if grep -q '0.0.0.0/0' "$tmp/build.yaml"; then fail "the network policy of build
 grep -q 'app: buildkit$' "$tmp/build.yaml" || fail "the pod of buildkitd has no label app: buildkit (the registry policy names it)"
 grep -q 'port: 1234' "$root/install/cluster/networkpolicy.yaml" || fail "box-egress does not let a box reach buildkitd"
 grep -q 'metadata.name: buildkit }' "$root/install/egress/proxy.yaml" || fail "the policy of the egress proxy does not admit the buildkit namespace"
+if awk '/- name: buildkitd$/,/- name: registry-proxy$/' "$dir/buildkit.yaml" | grep -q 'capabilities:'; then fail "the buildkitd container drops capabilities: newuidmap of rootlesskit needs its file capabilities"; fi
+for path in proxy_temp_path fastcgi_temp_path uwsgi_temp_path scgi_temp_path client_body_temp_path; do
+  grep -q "$path /tmp/" "$dir/registry-proxy.conf" || fail "registry-proxy.conf does not put $path under /tmp: nginx runs on a read-only root filesystem"
+done
 
 exit "$failed"

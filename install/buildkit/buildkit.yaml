@@ -43,7 +43,6 @@ spec:
             allowPrivilegeEscalation: true
             appArmorProfile: { type: Unconfined }
             seccompProfile: { type: Unconfined }
-            capabilities: { drop: [ALL] }
           resources:
             requests: { cpu: "1", memory: 2Gi }
             limits: { memory: 6Gi }
