@@ -1,4 +1,4 @@
 # Flux layer `apps` (layers.yaml): what runs on the cluster once it has nodes and volumes.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [../../../apps/monitoring, ../../../apps/egress, ../../../apps/tetragon, ../../../apps/tenbox-server, ../../../apps/tenport, ../../../apps/registry, ../../../apps/buildkit, ../../../run, ../../../apps/backup]
+resources: [../../../apps/monitoring, ../../../apps/egress, ../../../apps/tetragon, ../../../apps/tenport, ../../../apps/registry, ../../../apps/buildkit, ../../../run, ../../../apps/backup]

@@ -8,11 +8,11 @@ metadata:
   name: tenbox
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# The tenbox server, its database volume and its backups (apps/tenbox-server, apps/backup).
+# The daily copy off the host (apps/backup).
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: tenbox-server
+  name: backup
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
 # Tenport, its database volume and its Tailscale node (apps/tenport).

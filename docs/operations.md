@@ -10,7 +10,7 @@ them, so pods see 3 cores and about 6 GB.
 Every object of the cluster that lives in git has one kustomization per component:
 `clusters/tenyard/cluster` (every namespace, the LimitRange and the box egress policy); under
 `infrastructure/`: `ccm`, `csi` and `autoscaler`; under `apps/`: `monitoring` (with VictoriaLogs,
-Grafana and its tailnet node), `egress`, `tetragon`, `tenbox-server`, `tenport`, `registry`,
+Grafana and its tailnet node), `egress`, `tetragon`, `tenport`, `registry`,
 `buildkit` and `backup`; and `run/`, the templates of a run. An upstream file (the
 CSI driver, the CCM, Tetragon's chart output) is kept as its release ships it, and every change to it is a patch next to
 it.
@@ -293,10 +293,6 @@ control plane (`apps/monitoring/monitoring.yaml`). It scrapes every 30 s:
   and RSS memory, CPU throttling, OOM events and the time its processes waited for CPU, memory
   or IO (pressure stall information: `container_pressure_*_seconds_total`); nothing else, as
   cAdvisor has hundreds more.
-- the tenbox server's `/metrics`: `tenbox_node_price_eur_hourly{node, server_type, location}`, the
-  hourly list price of each server of the cluster that is up, the control plane too, from its
-  `node.added` (enojen/tenbox#198). The exact paid euros stay in the server's cost report, which
-  counts started hours.
 - the `processes` sidecar of each running box pod, every 10 s, from the pod IP: CPU, anonymous
   memory and process count per process group inside the box, with the pod's `task`, `project`,
   `command` and `class` (README, "Process metrics"). A Role in namespace `tenbox` lets
@@ -464,57 +460,6 @@ stream:tetragon "process_exec.process.pod.pod_labels.task":"<id>" | sort by (_ti
 process_kprobe.args` for the address) and `"process_kprobe.function_name":"security_file_open"`
 the login files. Under gVisor the host kernel would see only `runsc`, not the box's processes.
 
-## Server
-
-The tenbox server (`server/` of enojen/tenbox, image `ghcr.io/enojen/tenbox-server`, private)
-runs in namespace `tenbox-server` on the server, next to the control plane
-(`apps/tenbox-server/server.yaml`):
-
-- Its SQLite file is `/data/server.db` on a 10 GB Hetzner volume kept with `Retain`.
-- The CronJob `backup` writes `/data/backups/server-<date>.db` at 03:00 UTC with
-  `tenbox-server backup` (read-only, no migration) and deletes copies older than 7 days. The
-  copies sit on the same volume: they cover a broken database, not a lost volume. The CronJob
-  `offsite-backup` copies the newest one off the host ("Backups").
-- The Service `tenbox-server:4300` answers inside the cluster only; tokens travel over plain
-  HTTP until TLS.
-- Its account reads nodes, and pods, their logs and Jobs of namespace `tenbox`, to record
-  workers and machine runs: the box's last log line counts the processes killed by OOM inside a
-  container that lived on. It reads no Secret and deletes nothing; it creates the run
-  placeholder Secret of each open Job (`task-<name>-<run>-placeholder`). A task has no volume since
-  enojen/tenbox#313, so the server watches none (enojen/tenbox#314).
-- `TENBOX_SERVER_RUN_CREDENTIAL_KEY_FILE` and `TENBOX_SERVER_INJECTOR_TOKEN_FILE` from the
-  Secret `run-credentials` (keys `key` and `injector-token`): the key of the run placeholders and
-  the injector's token. With the GitHub App set, the server does not start without them.
-- `enableServiceLinks: false`: else Kubernetes sets `TENBOX_SERVER_PORT=tcp://...` for the
-  Service of the same name and the server reads it as its port.
-- `HCLOUD_TOKEN` from the Secret `hcloud`: a **read-only** Hetzner API token of the project.
-  The server asks Hetzner for the type, location and hourly price of each new worker. In the
-  cluster it does not start without it. Make a new token for it, not the CSI one (that one
-  can write).
-
-```
-cat hcloud-readonly-token | kubectl -n tenbox-server create secret generic hcloud --from-file=token=/dev/stdin
-read -rs U; kubectl -n tenbox-server create secret generic ntfy --from-literal=url="$U"; unset U
-kubectl apply -f apps/tenbox-server/server.yaml
-kubectl -n tenbox get secret ghcr -o json \
-  | jq '{apiVersion, kind, type, data, metadata: {name: .metadata.name, namespace: "tenbox-server"}}' \
-  | kubectl apply -f -
-kubectl patch pv "$(kubectl -n tenbox-server get pvc tenbox-server -o jsonpath='{.spec.volumeName}')" \
-  -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
-kubectl get --raw /api/v1/namespaces/tenbox-server/services/tenbox-server:4300/proxy/health
-```
-
-Both images (the Deployment and the `backup` CronJob) name one commit of enojen/tenbox and its
-digest, so a restart never pulls another server and a rollback is one revert. A new server is a
-commit here that changes both lines; tenbox's `server.yml` pushes every commit of `main` with its
-sha as the tag, and the digest of a tag is listed by
-
-```
-gh api /user/packages/container/tenbox-server/versions -q '.[] | "\(.name) \(.metadata.container.tags)"'
-```
-
-Then `kubectl apply -f apps/tenbox-server/server.yaml`.
-
 ## Tenport
 
 Tenport (enojen/tenport, image `ghcr.io/enojen/tenport-server`, public) takes over from the
@@ -530,8 +475,7 @@ namespace `tenport` on the server, next to the control plane (`apps/tenport/`):
   starts the Jobs and writes their Secrets.
 - It does not start without its keys, each a Secret of `secrets/tenport/` mounted as a file:
   the task archive bucket (`task-archive-bucket`), the key of the run placeholders and the
-  injector token (`run-credentials`), and the GitHub App key (`github-app`, the key of
-  `tenbox-server/github-app`). `docs/tokens.md` says what each can do.
+  injector token (`run-credentials`), and the GitHub App key (`github-app`). `docs/tokens.md` says what each can do.
 - GitHub sends the App's webhooks to `https://tenport-webhook.<tailnet>.ts.net/github/webhook`:
   a second Tailscale node `tenport-webhook` (`apps/tenport/tailnet.yaml`) with Tailscale
   Funnel, so the internet reaches it. It serves this one path and answers 404 on any other, so
@@ -701,23 +645,21 @@ new node, and a pod in `tenbox` that runs `tenbox help`, `claude plugin list` an
 ## Backups
 
 The CronJob `offsite-backup` (`apps/backup/`) runs at 03:30 UTC on the control-plane server
-and puts two files in the bucket `tenyard-backups` of Hetzner Object Storage (hel1), both
-encrypted with age to the key of Tenyard:
+in namespace `backup` and puts one file in the bucket `tenyard-backups` of Hetzner Object
+Storage (hel1), encrypted with age to the key of Tenyard:
 
 - `k3s/k3s-<day>.tar.gz.age`: the k3s datastore, an online SQLite backup of
   `/var/lib/rancher/k3s/server/db/state.db`, the server token next to it, which decrypts
   the bootstrap data in the datastore, and `encryption-config.json`, the key of the Secrets in
   the datastore ("Secrets encryption"). Without that key no Secret of the copy can be read.
-- `server/server-<day>.db.gz.age`: that day's copy of the tenbox server's database, from the
-  CronJob `backup` at 03:00.
 
 The bucket deletes a file after 30 days. A failed run sends one ntfy notice. The bucket keys are
-the Secret `tenbox-server/backup-bucket` (`secrets/`); they are the S3 keys of the Hetzner project.
+the Secret `backup/backup-bucket` (`secrets/`); they are the S3 keys of the Hetzner project.
 The bucket was made once, private, with its expiry rule (S3 `PUT /tenyard-backups` and
 `PUT /tenyard-backups?lifecycle`, a rule `Expiration: Days 30`).
 
-`tools/check-backup.sh [<day>]` downloads the files of a day and decrypts them in RAM, in a
-container with no network: it prints the integrity check of both databases and a few counts.
+`tools/check-backup.sh [<day>]` downloads the file of a day and decrypts it in RAM, in a
+container with no network: it prints the integrity check of the datastore and a few counts.
 The first run, 2026-11-07: `k3s 726 KB, server 61 KB`, both `ok`.
 
 ## Secrets encryption
@@ -758,7 +700,7 @@ during the two restarts, a few seconds each; pods keep running.
    ```
 
 3. Merge the backup change, so the next backup takes the key, and run it once at once
-   (`kubectl -n tenbox-server create job --from=cronjob/offsite-backup backup-now`). Then
+   (`kubectl -n backup create job --from=cronjob/offsite-backup backup-now`). Then
    `tools/check-backup.sh` shows every Secret encrypted.
 
 Changing the key later is `k3s secrets-encrypt rotate-keys` and one restart; not planned now.
@@ -803,15 +745,14 @@ and `tools/apply-secrets.sh`.
    has no cx33 (`resource_unavailable`; in the rehearsal, hel1 and fsn1 had none, nbg1 did).
    k3s is ready about 1 minute after the server.
 3. The kubeconfig: `/etc/rancher/k3s/k3s.yaml` of the server, with its public IP.
-4. The Secrets: `secrets/kube-system/hcloud.sops.yaml` and `secrets/tenbox-server/hcloud.sops.yaml`
-   hold the token of the old project; put the new one in both with `sops` and merge it first.
+4. The Secret `secrets/kube-system/hcloud.sops.yaml` holds the token of the old project; put
+   the new one in it with `sops` and merge it first.
 5. Flux ("The cluster in git: Flux"): it applies the layers; the CCM initializes the node and
    the CSI driver makes the volumes. The layer `infrastructure` waits for the autoscaler, which
    waits for its Secret: the next step.
 6. `infrastructure/autoscaler/autoscaler.sh <server> 10.1.0.2`, once Flux has made its Deployment.
-7. `tools/restore-server.sh <day>`: the server's database from the backup.
-8. `tools/check-cluster.sh`: the autoscaler starts a worker for it (2 minutes).
-9. The login sync of tenbox sends the login again
+7. `tools/check-cluster.sh`: the autoscaler starts a worker for it (2 minutes).
+8. The login sync of tenbox sends the login again
    (`systemctl --user start tenbox-login-sync.service`), and Tenport writes
    `agent-<agent id>`; then a task Job.
 
@@ -849,7 +790,6 @@ hcloud server rebuild --image <snapshot id> <server>
 | Tetragon | chart and agent 1.8.0, runtime hook v0.9, `apps/tetragon/values.yaml` |
 | kube-state-metrics | v2.20.0 |
 | procs (box sidecar) | enojen/tenport commit and digest, `run/job.yaml` |
-| tenbox server | enojen/tenbox commit and digest, `apps/tenbox-server/server.yaml` |
 | zot (registry) | v2.1.24, `apps/registry/registry.yaml` |
 | BuildKit | v0.35.1 rootless, `apps/buildkit/buildkit.yaml` |
 | nginx (registry proxy of BuildKit) | 1.28 unprivileged, `apps/buildkit/buildkit.yaml` |

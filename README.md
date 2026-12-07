@@ -25,7 +25,7 @@ at its end, so the next run continues where the last one stopped. A box that fit
 
 **The whole platform in git.** OpenTofu holds the Hetzner side, Flux applies `main` to the
 cluster within 2 minutes and puts back a change made by hand, the Secrets are encrypted with
-SOPS, and the k3s datastore and the server's database go off the host every night. A new
+SOPS, and the k3s datastore goes off the host every night. A new
 Hetzner project was rebuilt from git, the age key and the backups in 13 minutes.
 
 ## How a task runs
@@ -72,7 +72,7 @@ the backups, are in [`docs/operations.md`](docs/operations.md), "Rebuild".
 | `hetzner/` | the Hetzner side in OpenTofu: network, firewalls, the control-plane server |
 | `clusters/tenyard/` | what Flux applies: Flux itself and four layers, `cluster` (the namespaces, here), `secrets`, `infrastructure`, `apps` |
 | `infrastructure/` | one kustomization per component the nodes and volumes need: CCM, CSI, autoscaler |
-| `apps/` | one kustomization per component that runs on them: monitoring, the egress proxy, Tetragon, the tenbox server, Tenport, the registry, BuildKit, backups |
+| `apps/` | one kustomization per component that runs on them: monitoring, the egress proxy, Tetragon, Tenport, the registry, BuildKit, backups |
 | `secrets/` | the Secrets of the cluster, encrypted with SOPS |
 | `run/` | one run: the Job and volume templates, the resource classes, the services for tests |
 | `tools/` | the checks of every PR, the cluster check, the backup check and the restore |

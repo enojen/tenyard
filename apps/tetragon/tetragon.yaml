@@ -19866,7 +19866,7 @@ spec:
           - hook-args
           - "--grpc-address=unix:///var/run/tetragon/tetragon.sock"
           - --fail-allow-namespaces
-          - "tetragon,tenbox,kube-system,monitoring,egress,tenbox-server,flux-system"
+          - "tetragon,tenbox,kube-system,monitoring,egress,backup,flux-system"
         volumeMounts:
           - name: oci-hook-install-path
             mountPath: /hostInstall
