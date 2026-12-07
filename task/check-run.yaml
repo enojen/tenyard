@@ -14,7 +14,7 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
-      securityContext: { fsGroup: 1001, fsGroupChangePolicy: OnRootMismatch }
+      securityContext: { fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch }
       terminationGracePeriodSeconds: 60
       imagePullSecrets: [{ name: ghcr }]
       shareProcessNamespace: true
@@ -41,8 +41,8 @@ spec:
           imagePullPolicy: Always
           command: [bash, /etc/tenyard/check-run/check-run.sh]
           securityContext:
-            runAsUser: 1001
-            runAsGroup: 1001
+            runAsUser: 1000
+            runAsGroup: 1000
             runAsNonRoot: true
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }

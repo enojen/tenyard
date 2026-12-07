@@ -121,4 +121,11 @@ first="$(event '.[0] | del(.id, .at)')"
 run_case twice-first
 [ "$(event '.[0] | del(.id, .at)')" = "$first" ] || fail "a second run gave another result"
 
+template="$(cd "$(dirname "$0")/.." && pwd)/task/check-run.yaml"
+policy="$(cd "$(dirname "$0")/.." && pwd)/install/cluster/networkpolicy.yaml"
+grep -q 'runAsUser: 1000$' "$template" || fail "the check run does not run as uid 1000, the user tenbox of the box image"
+grep -q 'fsGroup: 1000,' "$template" || fail "the home of the check run is not given to gid 1000"
+grep -q 'metadata.name: tenport }' "$policy" || fail "box-egress does not let a box reach Tenport"
+grep -q 'port: 8080 }' "$policy" || fail "box-egress does not open port 8080 of Tenport"
+
 exit "$failed"
