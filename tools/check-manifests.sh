@@ -15,7 +15,7 @@ kubernetes_version=1.36.5
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 # The four layers of Flux (clusters/tenyard/layers.yaml), each built as Flux builds it, and
-# Flux itself. The objects of Flux's own kinds (GitRepository, Kustomization) have no schema
+# Flux itself. The objects of Flux's own kinds (GitRepository, Kustomization, Provider, Alert) have no schema
 # here, nor do its CRDs, which `flux install --export` writes, nor do Tetragon's CRDs and
 # policies; Flux checks its objects with a dry run when it applies them.
 for layer in clusters/tenyard/cluster clusters/tenyard/infrastructure clusters/tenyard/apps; do
@@ -29,5 +29,5 @@ templates=(run/job.yaml run/check-run.yaml)
 "$bin/kubeconform" -kubernetes-version "$kubernetes_version" -strict -summary \
   -skip CustomResourceDefinition,TracingPolicyNamespaced "$tmp/cluster.yaml" "${templates[@]}"
 "$bin/kubeconform" -kubernetes-version "$kubernetes_version" -strict -summary \
-  -skip GitRepository,Kustomization,CustomResourceDefinition "$tmp/flux.yaml"
+  -skip GitRepository,Kustomization,Provider,Alert,CustomResourceDefinition "$tmp/flux.yaml"
 "$bin/kube-linter" lint "$tmp/cluster.yaml" "$tmp/flux.yaml" "${templates[@]}"

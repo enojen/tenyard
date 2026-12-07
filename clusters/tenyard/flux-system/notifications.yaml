@@ -1,0 +1,16 @@
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata: { name: github-status, namespace: flux-system }
+spec:
+  type: github
+  address: https://github.com/enojen/tenyard
+  secretRef: { name: github-status }
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata: { name: github-status, namespace: flux-system }
+spec:
+  providerRef: { name: github-status }
+  eventSeverity: info
+  eventSources:
+    - { kind: Kustomization, name: "*", namespace: flux-system }
