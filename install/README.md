@@ -589,8 +589,10 @@ zot (`install/registry/`) keeps the project images: the check runtime pushes `<p
 the project runtime and every node pull it. One replica on the server next to the control plane,
 its images on a 20 GiB `hcloud-volumes` volume and not in the bucket, so a push and a pull stay on
 the cluster's network; git builds the images again, so they are not in the backup. The Service
-has the fixed address `10.43.0.50:5000`, plain HTTP, inside the cluster only, and its network
-policy admits the nodes (10.1.0.0/24) and the pods `app: buildkit` of namespace `buildkit`. The
+is `registry.registry.svc.cluster.local:5000` (plain HTTP, inside the cluster only): an image is
+`registry.registry.svc.cluster.local:5000/<project>:<sha>`, and pods reach it through the cluster
+DNS. It has a fixed ClusterIP too, as the containerd of a node does not read the cluster DNS: the
+`registries.yaml` of each node maps the name to it. Its network policy admits the nodes (10.1.0.0/24) and the pods `app: buildkit` of namespace `buildkit`. The
 users and what they may do are in `config.json`: `buildkit` reads, pushes and overwrites a tag,
 `node` only reads, nobody else gets in. A tag that was neither pushed nor pulled in 7 days goes,
 untagged manifests after 24 hours.
@@ -606,7 +608,7 @@ install/registry/server-registries.sh <server ssh host>
 
 `tools/check-registry.sh` runs the config in a throwaway zot container and calls it with both
 users. The first image to try: push with the `buildkit` password from `secrets/registry/`, then
-run a pod with `image: 10.43.0.50:5000/<name>:<tag>` on a new worker.
+run a pod with `image: registry.registry.svc.cluster.local:5000/<name>:<tag>` on a new worker.
 
 ## Backups
 

@@ -1,7 +1,6 @@
 mirrors:
-  "10.43.0.50:5000":
-    endpoint:
-      - "http://10.43.0.50:5000"
+  "registry.registry.svc.cluster.local:5000":
+    endpoint: ["http://10.43.0.50:5000"]
 configs:
   "10.43.0.50:5000":
     auth:

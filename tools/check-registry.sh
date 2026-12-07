@@ -78,7 +78,14 @@ test "$(jq -r '.policies[0].keepTags[0] | "\(.pulledWithin) \(.pushedWithin)"' <
   || { echo "retention: a tag stays 168h after its last push or pull" >&2; failed=1; }
 
 address="$(sed -n 's/^ *clusterIP: //p' "$dir/registry.yaml"):5000"
-grep -q "\"$address\"" "$dir/registries.yaml" || { echo "registries.yaml: no registry address $address" >&2; failed=1; }
+name_in_images=registry.registry.svc.cluster.local:5000
+grep -q "^  \"$name_in_images\":" "$dir/registries.yaml" || { echo "registries.yaml: no mirror of $name_in_images" >&2; failed=1; }
+grep -q "endpoint: \[\"http://$address\"\]" "$dir/registries.yaml" || { echo "registries.yaml: the endpoint is not $address" >&2; failed=1; }
+grep -q "^  \"$address\":" "$dir/registries.yaml" || { echo "registries.yaml: no login for $address" >&2; failed=1; }
+if grep -rq "$address" "$root/install" "$root/docs" --include='*.md' --include='*.yaml' --exclude=registries.yaml --exclude=registry.yaml; then
+  echo "the address $address stays in registries.yaml and registry.yaml only" >&2
+  failed=1
+fi
 grep -q 'username: node' "$dir/registries.yaml" || { echo "registries.yaml: no registry user node" >&2; failed=1; }
 grep -q 'registries.yaml' "$root/install/autoscaler/worker-cloud-init.yaml" || { echo "worker-cloud-init.yaml: no registries.yaml" >&2; failed=1; }
 grep -q 'registries.yaml' "$dir/server-registries.sh" || { echo "server-registries.sh: no registries.yaml" >&2; failed=1; }
