@@ -6,7 +6,7 @@
 # the login. A client without a certificate and one with a certificate of another CA are refused.
 # The daemon runs as root here: rootless mode needs the host to allow user namespaces, and some
 # hosts refuse that to a container. The cluster runs the same image rootless (buildkit.yaml).
-# Then the manifests: 0 replicas, the volume, the garbage collection and the network policies.
+# Then the manifests: no replicas field, the volume, the garbage collection and the network policies.
 # Needs docker, curl, jq, openssl and the tools of tools/install.sh.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -117,7 +117,7 @@ if docker run --rm --network "$network" --add-host "$server_name:$proxy_address"
 fi
 
 "$bin/kustomize" build "$dir" > "$tmp/build.yaml"
-grep -q '^  replicas: 0$' "$tmp/build.yaml" || fail "the StatefulSet does not have 0 replicas"
+if grep -q '^  replicas:' "$tmp/build.yaml"; then fail "the StatefulSet has a replicas field: Flux would put it back, and Tenport owns it"; fi
 grep -q 'storage: 50Gi' "$tmp/build.yaml" || fail "the volume is not 50Gi"
 grep -q 'storageClassName: hcloud-volumes' "$tmp/build.yaml" || fail "the volume is not of hcloud-volumes"
 grep -q 'maxUsedSpace = "40GB"' "$dir/buildkitd.toml" || fail "the garbage collection does not keep the cache under 40GB"
