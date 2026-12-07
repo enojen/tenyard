@@ -128,4 +128,13 @@ grep -q 'fsGroup: 1000,' "$template" || fail "the home of the check run is not g
 grep -q 'metadata.name: tenport }' "$policy" || fail "box-egress does not let a box reach Tenport"
 grep -q 'port: 8080 }' "$policy" || fail "box-egress does not open port 8080 of Tenport"
 
+tenport_manifest="$(cd "$(dirname "$0")/.." && pwd)/install/tenport/tenport.yaml"
+job_name="$(sed -n 's/^  name: \(check-run-__NAME__-__RUN__\)$/\1/p' "$template")"
+[ -n "$job_name" ] || fail "the Job of the check run has no name"
+secret_names="$(grep -oE '(secretKeyRef: \{ name|secretName): [^,} ]+' "$template" | sed 's/.*: //' | grep -E '__NAME__' || true)"
+for secret_name in $secret_names; do
+  [[ "$secret_name" == "$job_name"-* ]] || fail "the Secret $secret_name does not start with the Job name $job_name"
+done
+grep -qE 'name: TENPORT_BOX_IMAGE, value: ghcr\.io/[^ ]+:[^ @]+@sha256:[0-9a-f]{64} \}' "$tenport_manifest" || fail "TENPORT_BOX_IMAGE is missing or not pinned by tag and digest in tenport.yaml"
+
 exit "$failed"
