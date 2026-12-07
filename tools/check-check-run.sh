@@ -137,4 +137,13 @@ for secret_name in $secret_names; do
 done
 grep -qE 'name: TENPORT_BOX_IMAGE, value: ghcr\.io/[^ ]+:[^ @]+@sha256:[0-9a-f]{64} \}' "$tenport_manifest" || fail "TENPORT_BOX_IMAGE is missing or not pinned by tag and digest in tenport.yaml"
 
+scale_role="$(awk '/^---$/ {keep = 0} /^metadata: \{ name: tenport-buildkitd-scale, namespace: buildkit \}/ {keep = 1} keep' "$tenport_manifest")"
+[ -n "$scale_role" ] || fail "tenport.yaml has no Role tenport-buildkitd-scale in the namespace buildkit"
+grep -q 'resources: \[statefulsets/scale\]' <<< "$scale_role" || fail "the Role does not name statefulsets/scale"
+grep -q 'resourceNames: \[buildkitd\]' <<< "$scale_role" || fail "the Role does not name buildkitd"
+grep -q 'verbs: \[get, patch\]' <<< "$scale_role" || fail "the Role is not limited to get and patch"
+[ "$(grep -c 'resources:' <<< "$scale_role")" = 1 ] || fail "the Role has more than one rule"
+grep -q 'name: tenport-buildkitd-scale, namespace: buildkit }' <<< "$(grep -A3 'kind: RoleBinding' "$tenport_manifest" | grep -B1 -A2 buildkitd-scale)" || fail "no RoleBinding tenport-buildkitd-scale"
+grep -q 'seq 1 150' "$script" || fail "the check run does not wait 5 minutes for the daemon"
+
 exit "$failed"
