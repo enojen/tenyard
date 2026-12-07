@@ -668,6 +668,25 @@ Not measured yet (they need the cluster after the merge): the time from 0 to 1 r
 daemon answers, whether the daemon fits next to a worker agent on one `box-cpx32`, the Tenport
 build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 and back.
 
+## Box image
+
+`box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run on the cluster: the
+worker agent, the check runtime and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
+bun, claude (the version is pinned, no self-update), `buildctl` copied from the same
+`moby/buildkit` tag and digest as `install/buildkit/`, and Tenbox at `/opt/tenbox` from the
+build arg `TENBOX_REF` (a full sha) with its Claude Code plugin installed for the user `tenbox`
+(uid 1000, the only user). It has no `gh`, no `sudo` and no boot script: each Job template gives
+its own command. `/etc/tenbox-image.json` holds the Tenbox ref and the versions of bun, node,
+claude and buildctl.
+
+The workflow `box` builds the image on each PR that changes it, with no push, and on `main` pushes
+`ghcr.io/enojen/tenbox-box:<sha of the Tenyard commit>`; there is no `latest`. To move to another
+Tenbox commit, change `TENBOX_REF` in `.github/workflows/box.yml`. `tools/check-box.sh` (it needs
+docker and `TENBOX_REF`) builds the image and checks it. Size of the first build: 2.31 GB on disk,
+605 MB compressed. Not measured yet (it needs the cluster after the merge): the pull time on a
+new node, and a pod in `tenbox` that runs `tenbox help`, `claude plugin list` and
+`buildctl debug workers`.
+
 ## Backups
 
 The CronJob `offsite-backup` (`install/backup/`) runs at 03:30 UTC on the control-plane server
