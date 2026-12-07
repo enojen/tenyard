@@ -8,9 +8,14 @@
 # requests take the whole RAM and the kernel kills the CSI node plugin and boxes under their
 # limit (#36). eviction-hard names every signal, as the kubelet sets the unnamed ones to zero;
 # it sits in the k3s config file, as systemd reads `%` in a unit line. A pod gets at most 2048
-# PIDs, so a fork loop stops in its box (docs/numbers.md). autoscaler.sh fills
-# __SERVER_IP__ and __TOKEN__.
+# PIDs, so a fork loop stops in its box (docs/numbers.md). The node pulls the project images from
+# the registry with registries.yaml (install/registry). autoscaler.sh fills the three words in
+# double underscores: the file, the server address and the join token.
 write_files:
+  - path: /etc/rancher/k3s/registries.yaml
+    permissions: "0600"
+    content: |
+      __REGISTRIES_YAML__
   - path: /etc/rancher/k3s/config.yaml
     content: |
       kubelet-arg:

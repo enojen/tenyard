@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Writes the Secret `tenyard-autoscaler` of the cluster autoscaler: the pool config
-# (cluster-config.json: the image and the worker cloud-init) and a bootstrap token that joins
+# (cluster-config.json: the image and the worker cloud-init, with the registries.yaml of the
+# registry and its node password) and a bootstrap token that joins
 # workers only. A second run keeps the token and replaces the config. Then it deletes the pod of
 # the Deployment, which Flux applies (layer infrastructure), as the autoscaler reads the Secret at
 # start. Not `rollout restart`: Flux removes the annotation it writes and restarts it once more. Needs KUBECONFIG, kubectl, jq and ssh to the server as root (the token is made with
@@ -23,7 +24,10 @@ fi
 umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-sed -e "s|__SERVER_IP__|$server_ip|" -e "s|__TOKEN__|$token|" "$dir/worker-cloud-init.yaml" > "$tmp/cloud-init.yaml"
+kubectl -n registry get secret node -o jsonpath='{.data.password}' | base64 -d > "$tmp/registry-password"
+sed -e "s|__REGISTRY_NODE_PASSWORD__|$(cat "$tmp/registry-password")|" -e 's/^/      /' "$dir/../registry/registries.yaml" > "$tmp/registries.yaml"
+sed -e "s|__SERVER_IP__|$server_ip|" -e "s|__TOKEN__|$token|" \
+  -e "/__REGISTRIES_YAML__/{r $tmp/registries.yaml" -e 'd;}' "$dir/worker-cloud-init.yaml" > "$tmp/cloud-init.yaml"
 jq -n --rawfile init "$tmp/cloud-init.yaml" \
   '{ imagesForArch: { amd64: "ubuntu-24.04" },
      nodeConfigs: ([ "box-cx43", "box-cpx32", "box-cpx42" ] | map({ key: ., value: { cloudInit: $init } }) | from_entries) }' \

@@ -40,3 +40,10 @@ kind: Namespace
 metadata:
   name: tetragon
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
+---
+# The registry of the project images (install/registry).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: registry
+  annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
