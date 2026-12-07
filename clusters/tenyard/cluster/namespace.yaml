@@ -8,21 +8,21 @@ metadata:
   name: tenbox
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# The tenbox server, its database volume and its backups (install/server, install/backup).
+# The tenbox server, its database volume and its backups (apps/tenbox-server, apps/backup).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: tenbox-server
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# Tenport, its database volume and its Tailscale node (install/tenport).
+# Tenport, its database volume and its Tailscale node (apps/tenport).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: tenport
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# VictoriaMetrics, kube-state-metrics and Grafana (install/monitoring).
+# VictoriaMetrics, kube-state-metrics and Grafana (apps/monitoring).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -41,14 +41,14 @@ metadata:
   name: tetragon
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# The registry of the project images (install/registry).
+# The registry of the project images (apps/registry).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: registry
   annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
 ---
-# The BuildKit daemon of the check runs (install/buildkit).
+# The BuildKit daemon of the check runs (apps/buildkit).
 apiVersion: v1
 kind: Namespace
 metadata:

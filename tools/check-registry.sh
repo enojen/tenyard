@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Checks the registry of install/registry against a real zot: the config of the ConfigMap runs
+# Checks the registry of apps/registry against a real zot: the config of the ConfigMap runs
 # in a throwaway container with two test users, and the access rules are called over HTTP. The
 # buildkit user pushes, the node user only reads, an anonymous request is refused. Then the
 # retention times of the config and the registries.yaml that each node gets. Needs docker, curl and jq.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dir="$root/install/registry"
+dir="$root/apps/registry"
 tmp="$(mktemp -d)"
 name="check-registry-$$"
 # shellcheck disable=SC2329
@@ -87,7 +87,7 @@ if grep -rq "$address" "$root/install" "$root/docs" --include='*.md' --include='
   failed=1
 fi
 grep -q 'username: node' "$dir/registries.yaml" || { echo "registries.yaml: no registry user node" >&2; failed=1; }
-grep -q 'registries.yaml' "$root/install/autoscaler/worker-cloud-init.yaml" || { echo "worker-cloud-init.yaml: no registries.yaml" >&2; failed=1; }
+grep -q 'registries.yaml' "$root/infrastructure/autoscaler/worker-cloud-init.yaml" || { echo "worker-cloud-init.yaml: no registries.yaml" >&2; failed=1; }
 grep -q 'registries.yaml' "$dir/server-registries.sh" || { echo "server-registries.sh: no registries.yaml" >&2; failed=1; }
 
 policy="$(awk '/^kind: NetworkPolicy$/ { found = 1 } found' "$dir/registry.yaml")"

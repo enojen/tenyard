@@ -1,14 +1,14 @@
 # Tenport on the user's tailnet: one Tailscale node `tenport` that serves
 # https://tenport.<tailnet>.ts.net to the Tenport Service, with a Tailscale certificate, the same
-# way as Grafana (install/monitoring/tailnet.yaml). No public port: only the devices of the
+# way as Grafana (apps/monitoring/tailnet.yaml). No public port: only the devices of the
 # tailnet reach it. Its state lives in Secret `tailscale-tenport`; the one-time auth key comes
-# from Secret `tailscale-auth` in namespace tenport, made by hand (install/README.md, "Tenport").
+# from Secret `tailscale-auth` in namespace tenport, made by hand (docs/operations.md, "Tenport").
 #
 # A second node `tenport-webhook` takes GitHub's webhooks from the internet through Tailscale
 # Funnel: https://tenport-webhook.<tailnet>.ts.net/github/webhook reaches Tenport's
 # /github/webhook, and every other path answers 404 at the node. Its state lives in Secret
 # `tailscale-tenport-webhook`; it logs in once with its own key, put in `tailscale-auth` after
-# `tenport` has its node key (install/README.md, "Tenport").
+# `tenport` has its node key (docs/operations.md, "Tenport").
 apiVersion: v1
 kind: ServiceAccount
 metadata: { name: tailscale-tenport, namespace: tenport }

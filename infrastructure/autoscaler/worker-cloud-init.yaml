@@ -9,7 +9,7 @@
 # limit (#36). eviction-hard names every signal, as the kubelet sets the unnamed ones to zero;
 # it sits in the k3s config file, as systemd reads `%` in a unit line. A pod gets at most 2048
 # PIDs, so a fork loop stops in its box (docs/numbers.md). The node pulls the project images from
-# the registry with registries.yaml (install/registry). autoscaler.sh fills the three words in
+# the registry with registries.yaml (apps/registry). autoscaler.sh fills the three words in
 # double underscores: the file, the server address and the join token.
 write_files:
   - path: /etc/rancher/k3s/registries.yaml

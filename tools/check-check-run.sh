@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-script="$root/task/check-run.sh"
+script="$root/run/check-run.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -121,14 +121,14 @@ first="$(event '.[0] | del(.id, .at)')"
 run_case twice-first
 [ "$(event '.[0] | del(.id, .at)')" = "$first" ] || fail "a second run gave another result"
 
-template="$(cd "$(dirname "$0")/.." && pwd)/task/check-run.yaml"
-policy="$(cd "$(dirname "$0")/.." && pwd)/install/cluster/networkpolicy.yaml"
+template="$(cd "$(dirname "$0")/.." && pwd)/run/check-run.yaml"
+policy="$(cd "$(dirname "$0")/.." && pwd)/clusters/tenyard/cluster/networkpolicy.yaml"
 grep -q 'runAsUser: 1000$' "$template" || fail "the check run does not run as uid 1000, the user tenbox of the box image"
 grep -q 'fsGroup: 1000,' "$template" || fail "the home of the check run is not given to gid 1000"
 grep -q 'metadata.name: tenport }' "$policy" || fail "box-egress does not let a box reach Tenport"
 grep -q 'port: 8080 }' "$policy" || fail "box-egress does not open port 8080 of Tenport"
 
-tenport_manifest="$(cd "$(dirname "$0")/.." && pwd)/install/tenport/tenport.yaml"
+tenport_manifest="$(cd "$(dirname "$0")/.." && pwd)/apps/tenport/tenport.yaml"
 job_name="$(sed -n 's/^  name: \(check-run-__NAME__-__RUN__\)$/\1/p' "$template")"
 [ -n "$job_name" ] || fail "the Job of the check run has no name"
 secret_names="$(grep -oE '(secretKeyRef: \{ name|secretName): [^,} ]+' "$template" | sed 's/.*: //' | grep -E '__NAME__' || true)"

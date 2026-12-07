@@ -28,7 +28,7 @@ while IFS= read -r file; do
 done < <(git ls-files secrets)
 
 # An empty Secret (a state Secret a pod writes into) may live in the build; one with values not.
-plain="$(for dir in clusters/tenyard install/cluster clusters/tenyard/infrastructure clusters/tenyard/apps; do
+plain="$(for dir in clusters/tenyard clusters/tenyard/cluster clusters/tenyard/infrastructure clusters/tenyard/apps; do
   "$bin/kustomize" build "$dir" || exit 1
   echo ---
 done | awk '

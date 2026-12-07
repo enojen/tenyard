@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Runs the alert rule of Grafana (install/monitoring/grafana/alerting.yaml) against the fake metric
+# Runs the alert rule of Grafana (apps/monitoring/grafana/alerting.yaml) against the fake metric
 # series of alerting.test.yaml with promtool: the expression and the `for` time are read out of the
 # provisioning file, so the test checks the rule that Grafana runs. No service starts. Run
 # tools/install.sh first.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dir="$root/install/monitoring/grafana"
+dir="$root/apps/monitoring/grafana"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

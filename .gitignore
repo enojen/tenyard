@@ -5,8 +5,8 @@ tenbox.local.yaml
 secrets/**
 !secrets/*/
 !secrets/*/*.sops.yaml
-# infra/: the state and the values live in ~/.config/tenyard/tofu, never here.
-infra/.terraform/
+# hetzner/: the state and the values live in ~/.config/tenyard/tofu, never here.
+hetzner/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars

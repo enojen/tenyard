@@ -19,7 +19,7 @@ of project tenbox. Times from the Job's `creationTimestamp`.
 | 18:34:00 | +16 s | 0.8 s | +19 s | |
 | 18:51:09 | +16 s | 18.2 s | +37 s | image pushed just before: real pull |
 
-`task/measure.sh <job>` prints this timeline for one Job from the events and the box log.
+`run/measure.sh <job>` prints this timeline for one Job from the events and the box log.
 Two more runs on 2026-10-26 with it (project tenbox-demo, task DEMO-1, read-only boxes):
 
 | Job (UTC) | scheduled | volume attached | image pull | container started | ready | note |
@@ -93,7 +93,7 @@ on `ImagePullBackOff` because the script took the pull token from the box token 
 ## A box on a new worker (TEN-464)
 
 Source: a rehearsal cluster on 2026-10-26 (a cx23 control plane in hel1 with k3s v1.36.5+k3s1,
-the CCM, the CSI driver and cluster-autoscaler v1.36.1, `install/autoscaler/`), a Job with the
+the CCM, the CSI driver and cluster-autoscaler v1.36.1, `infrastructure/autoscaler/`), a Job with the
 `build` class (500m / 2Gi) on a 10 GB task volume, busybox, no worker running. Times from the
 Job's `creationTimestamp`, from the autoscaler log and the pod events.
 
@@ -118,7 +118,7 @@ What it says:
   rehearsal; 50 min on the cluster), its Hetzner server with it.
 
 On the cluster after the move (tenbox-ci as control plane only), two read-only boxes of
-tenbox-demo with the box image (`task/run.sh DEMO-1 ls`, `task/measure.sh`), 2026-10-26:
+tenbox-demo with the box image (`task/run.sh DEMO-1 ls`, `run/measure.sh`), 2026-10-26:
 
 | Job (UTC) | class | worker | scheduled | volume attached | image pull | ready |
 |---|---|---|---|---|---|---|
@@ -130,18 +130,18 @@ A box on a new worker is ready in about 2 minutes, on a warm one in 20 s as befo
 ## A rebuild rehearsal (#69)
 
 A new Hetzner project, `tenyard-rehearsal`, built from git, the age key and the backups of
-2026-11-07 (install/README.md, "Rebuild"), then deleted. 2026-11-07, UTC:
+2026-11-07 (docs/operations.md, "Rebuild"), then deleted. 2026-11-07, UTC:
 
 | step | time |
 |---|---|
 | `tofu apply`: network, subnet, firewalls | 16:05:45 |
 | cx33 in hel1, then fsn1: `resource_unavailable`; `location = "nbg1"` | 16:06:36 |
-| k3s Ready (cloud-init of `infra/control-plane.yaml`, first run) | 16:07:39 |
+| k3s Ready (cloud-init of `hetzner/control-plane.yaml`, first run) | 16:07:39 |
 | `kubectl apply -k clusters/tenyard`, then the Secrets | 16:08:22 – 16:08:46 |
 | every pod Running but the autoscaler; two volumes made and bound | 16:09:49 |
 | `autoscaler.sh` | 16:10:09 |
 | `tools/restore-server.sh 2026-11-07` | 16:10:56 – 16:12:04 |
-| `install/check.sh` passes; a cpx32 worker in hel1 started for it | 16:12:49 – 16:14:56 |
+| `tools/check-cluster.sh` passes; a cpx32 worker in hel1 started for it | 16:12:49 – 16:14:56 |
 | a task Job of tenbox-demo (`tenbox status DEMO-R1`): box ready | 16:15:43 – 16:16:23 |
 | the k3s datastore of the backup, on the server, `--disable-agent`: API ready | 16:18:12 |
 | every resource of the project deleted | 16:18:55 |
@@ -203,7 +203,7 @@ with no limit went on. boot.sh logs `pids peak` next to `memory peak` from tenbo
 
 ## Tetragon on a worker (#94)
 
-Source: 2026-11-08. A test install of `install/tetragon` in its own namespace, one task of the
+Source: 2026-11-08. A test install of `apps/tetragon` in its own namespace, one task of the
 demo project (start, approve, build) on a new cpx32 worker, test pods that write a watched file
 every 20 ms from their first instruction, VictoriaMetrics (cAdvisor) and VictoriaLogs.
 

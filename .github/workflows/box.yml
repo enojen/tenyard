@@ -1,10 +1,10 @@
 name: box
 on:
   pull_request:
-    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, install/buildkit/buildkit.yaml]
+    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, apps/buildkit/buildkit.yaml]
   push:
     branches: [main]
-    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, install/buildkit/buildkit.yaml]
+    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, apps/buildkit/buildkit.yaml]
 concurrency:
   group: box-${{ github.ref }}
   cancel-in-progress: true

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The daily copy off the host (install/README.md, "Backups"), run by the CronJob
+# The daily copy off the host (docs/operations.md, "Backups"), run by the CronJob
 # offsite-backup on the control-plane server. Two files go to the bucket, each encrypted with
 # age to the key of Tenyard, as both hold Secrets of the cluster or the key to read them:
 #   k3s/k3s-<day>.tar.gz.age        the k3s datastore (an online SQLite backup), the server

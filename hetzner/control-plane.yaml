@@ -1,11 +1,11 @@
 #cloud-config
-# A new control-plane server: k3s server with the flags of install/README.md, steps 2 and 11.
+# A new control-plane server: k3s server with the flags of docs/operations.md, steps 2 and 11.
 # Not tried on a fresh server yet: the rebuild rehearsal (#69) does that. It waits for its
 # tenyard-net address and finds the private interface by it, as its name differs between server
 # types. --tls-san adds the public IP to the API certificate, so kubectl works from your
 # computer. The kubelet keeps one core and 1.5 GiB for the GitHub runners on the server. The
 # CCM sets the providerID; the taint keeps the boxes on the workers. After k3s: Flux and its age
-# key (install/README.md, "The cluster in git: Flux").
+# key (docs/operations.md, "The cluster in git: Flux").
 runcmd:
   - until ip -4 -o addr | grep -q 'inet 10\.1\.0\.2/'; do sleep 1; done
   - >-

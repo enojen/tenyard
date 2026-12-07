@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the BuildKit daemon of install/buildkit against real containers: zot with the config of
-# install/registry, the registry proxy and buildkitd in one network namespace (as the two
+# Checks the BuildKit daemon of apps/buildkit against real containers: zot with the config of
+# apps/registry, the registry proxy and buildkitd in one network namespace (as the two
 # containers of the pod are), and buildctl as the client of a Job. buildctl has the client
 # certificate and no registry password; it builds a one-line image and pushes it, so the proxy adds
 # the login. A client without a certificate and one with a certificate of another CA are refused.
@@ -10,7 +10,7 @@
 # Needs docker, curl, jq, openssl and the tools of tools/install.sh.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dir="$root/install/buildkit"
+dir="$root/apps/buildkit"
 bin="$root/.tools/bin"
 tmp="$(mktemp -d)"
 suffix="$$"
@@ -32,7 +32,7 @@ fail() {
 
 registry_name=registry.registry.svc.cluster.local
 server_name=buildkitd.buildkit.svc.cluster.local
-registry_image="$(sed -n 's/^ *image: \(ghcr.io\/project-zot\/zot:.*\)$/\1/p' "$root/install/registry/registry.yaml")"
+registry_image="$(sed -n 's/^ *image: \(ghcr.io\/project-zot\/zot:.*\)$/\1/p' "$root/apps/registry/registry.yaml")"
 proxy_image="$(sed -n 's/^ *image: \(nginxinc\/nginx-unprivileged:.*\)$/\1/p' "$dir/buildkit.yaml")"
 daemon_image="$(sed -n 's/^ *image: \(moby\/buildkit:.*\)$/\1/p' "$dir/buildkit.yaml")"
 [ -n "$proxy_image" ] && [ -n "$daemon_image" ] || { echo "buildkit.yaml: no image of the proxy or of the daemon" >&2; exit 1; }
@@ -66,7 +66,7 @@ echo hello > "$tmp/context/hello"
 
 docker network create "$network" > /dev/null
 docker run -d --name "${containers[0]}" --network "$network" --network-alias "$registry_name" \
-  -v "$root/install/registry/config.json:/etc/zot/config.json:ro" -v "$tmp/htpasswd:/auth/htpasswd:ro" \
+  -v "$root/apps/registry/config.json:/etc/zot/config.json:ro" -v "$tmp/htpasswd:/auth/htpasswd:ro" \
   "$registry_image" > /dev/null
 docker run -d --name "${containers[1]}" --network "$network" --add-host "$registry_name:127.0.0.1" \
   -v "$dir/registry-proxy.conf:/etc/nginx/nginx.conf:ro" -v "$tmp/authorization.conf:/etc/nginx/login/authorization.conf:ro" \
@@ -124,14 +124,14 @@ grep -q 'maxUsedSpace = "40GB"' "$dir/buildkitd.toml" || fail "the garbage colle
 grep -q 'kubernetes.io/metadata.name: tenbox' "$tmp/build.yaml" || fail "the network policy of buildkitd does not name the tenbox namespace"
 if grep -q '0.0.0.0/0' "$tmp/build.yaml"; then fail "the network policy of buildkitd opens the internet"; fi
 grep -q 'app: buildkit$' "$tmp/build.yaml" || fail "the pod of buildkitd has no label app: buildkit (the registry policy names it)"
-grep -q 'port: 1234' "$root/install/cluster/networkpolicy.yaml" || fail "box-egress does not let a box reach buildkitd"
-grep -q 'metadata.name: buildkit }' "$root/install/egress/proxy.yaml" || fail "the policy of the egress proxy does not admit the buildkit namespace"
-grep -q '^http_port 3130 name=buildkit$' "$root/install/egress/squid.conf" || fail "squid.conf has no port 3130 named buildkit"
-grep -q '^cache_peer_access injector deny buildkit$' "$root/install/egress/squid.conf" || fail "squid.conf sends the port buildkit to the injector"
-grep -q '^never_direct allow credential !buildkit$' "$root/install/egress/squid.conf" || fail "squid.conf forces the port buildkit through the injector"
-grep -q 'port: 3130 }' "$root/install/egress/proxy.yaml" || fail "the policy of the egress proxy does not admit port 3130"
-awk '/kubernetes.io\/metadata.name: tenbox }/,/port: 3128/' "$root/install/egress/proxy.yaml" | grep -q 'metadata.name: buildkit }' && fail "the policy of the egress proxy admits buildkit with the tenbox namespace: tenbox would reach port 3130"
-grep -q 'port: 3130, targetPort: buildkit, name: buildkit' "$root/install/egress/proxy.yaml" || fail "the Service of the egress proxy has no port buildkit (3130)"
+grep -q 'port: 1234' "$root/clusters/tenyard/cluster/networkpolicy.yaml" || fail "box-egress does not let a box reach buildkitd"
+grep -q 'metadata.name: buildkit }' "$root/apps/egress/proxy.yaml" || fail "the policy of the egress proxy does not admit the buildkit namespace"
+grep -q '^http_port 3130 name=buildkit$' "$root/apps/egress/squid.conf" || fail "squid.conf has no port 3130 named buildkit"
+grep -q '^cache_peer_access injector deny buildkit$' "$root/apps/egress/squid.conf" || fail "squid.conf sends the port buildkit to the injector"
+grep -q '^never_direct allow credential !buildkit$' "$root/apps/egress/squid.conf" || fail "squid.conf forces the port buildkit through the injector"
+grep -q 'port: 3130 }' "$root/apps/egress/proxy.yaml" || fail "the policy of the egress proxy does not admit port 3130"
+awk '/kubernetes.io\/metadata.name: tenbox }/,/port: 3128/' "$root/apps/egress/proxy.yaml" | grep -q 'metadata.name: buildkit }' && fail "the policy of the egress proxy admits buildkit with the tenbox namespace: tenbox would reach port 3130"
+grep -q 'port: 3130, targetPort: buildkit, name: buildkit' "$root/apps/egress/proxy.yaml" || fail "the Service of the egress proxy has no port buildkit (3130)"
 grep -q 'proxy.egress.svc.cluster.local:3130' "$dir/buildkit.yaml" || fail "buildkitd does not use port 3130 of the egress proxy"
 if grep -q 'proxy.egress.svc.cluster.local:3128' "$dir/buildkit.yaml"; then fail "buildkitd still uses port 3128 of the egress proxy"; fi
 grep -A3 'name: egress' "$dir/buildkit.yaml" | grep -q 'port: 3130' || fail "the network policy of buildkitd does not allow port 3130 of the proxy"

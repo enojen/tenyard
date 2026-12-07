@@ -12,7 +12,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 bin="$root/.tools/bin"
 export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/tenyard/age.key}"
 day="${1:-$(date -u +%Y-%m-%d)}"
-# The image and the bucket of install/backup/backup.yaml.
+# The image and the bucket of apps/backup/backup.yaml.
 image=alpine:3.22@sha256:bfe7ceb9f09ec0566c48fb93356e45a47a00be5a1dd14fa5b909e7709c66b034
 bucket=https://hel1.your-objectstorage.com/tenyard-backups
 

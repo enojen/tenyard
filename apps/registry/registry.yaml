@@ -2,7 +2,7 @@
 # The images sit on a Hetzner volume, not in the bucket: a push and a pull stay on the cluster's
 # network, and git builds the images again, so they are not in the backup. An image is named
 # registry.registry.svc.cluster.local:5000/<project>:<sha>. The Service has a fixed address, as the
-# containerd of a node does not read the cluster DNS: registries.yaml of install/registry maps the
+# containerd of a node does not read the cluster DNS: registries.yaml of apps/registry maps the
 # name to it on each node, and nothing else holds the address. The users, what they may do and how
 # long a tag stays are in config.json.
 # The network policy cannot tell a node from a pod: over flannel a pull from a remote node arrives

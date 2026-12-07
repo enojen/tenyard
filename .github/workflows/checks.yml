@@ -21,8 +21,8 @@ jobs:
         run: tools/check-scripts.sh
       - name: Secrets
         run: tools/check-secrets.sh
-      - name: Infra
-        run: tools/check-infra.sh
+      - name: Hetzner
+        run: tools/check-hetzner.sh
       - name: Alerts
         run: tools/check-alerts.sh
       - name: Registry

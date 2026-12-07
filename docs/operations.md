@@ -1,4 +1,4 @@
-# Install
+# Operations
 
 One Hetzner server runs k3s with the control plane and a worker on the same node. The
 first cluster lives on `tenbox-ci` (cx33, 4 vCPU, 8 GB, Ubuntu 24.04), next to the GitHub
@@ -7,9 +7,11 @@ them, so pods see 3 cores and about 6 GB.
 
 ## The cluster in git: Flux
 
-Every object of the cluster that lives in git has one kustomization per component under
-`install/`: `cluster` (every namespace, the LimitRange and the box egress policy), `ccm`, `csi`, `autoscaler`,
-`monitoring` (with VictoriaLogs, Grafana and its tailnet node), `egress`, `tetragon`, `server`, `registry`, `buildkit` and `backup`. An upstream file (the
+Every object of the cluster that lives in git has one kustomization per component:
+`clusters/tenyard/cluster` (every namespace, the LimitRange and the box egress policy); under
+`infrastructure/`: `ccm`, `csi` and `autoscaler`; under `apps/`: `monitoring` (with VictoriaLogs,
+Grafana and its tailnet node), `egress`, `tetragon`, `tenbox-server`, `tenport`, `registry`,
+`buildkit` and `backup`; and `run/`, the templates of a run. An upstream file (the
 CSI driver, the CCM, Tetragon's chart output) is kept as its release ships it, and every change to it is a patch next to
 it.
 
@@ -51,12 +53,12 @@ writes `gotk-components.yaml` again with the command named in its kustomization.
 The steps below are how the cluster was first built, before Flux; each one applies its own
 component.
 
-## Hetzner resources: `infra/`
+## Hetzner resources: `hetzner/`
 
 OpenTofu with the hcloud provider holds the Hetzner side of the cluster: the network
 `tenyard-net` and its subnet, the control-plane server and its address there, the firewall of the
 control plane (SSH, and the Kubernetes API from your computer) and the empty firewall of the
-workers. The Hetzner project holds other servers too; `infra/` owns only these. It never owns an
+workers. The Hetzner project holds other servers too; `hetzner/` owns only these. It never owns an
 SSH key, a volume (the CSI driver makes them), a worker (the autoscaler makes them) or a
 snapshot. The control-plane server has `prevent_destroy`, and a change to its image, SSH keys or
 cloud-init never touches the running one: GitHub runners of other projects share it.
@@ -66,7 +68,7 @@ The state and the values stay outside this public repo, in `~/.config/tenyard/to
 `ssh_keys` (names, for a new server). The token is `HCLOUD_TOKEN`.
 
 ```
-cd infra
+cd hetzner
 tofu init -backend-config=path=$HOME/.config/tenyard/tofu/terraform.tfstate
 tofu plan -var-file=$HOME/.config/tenyard/tofu/tenyard.tfvars    # read only
 tofu apply -var-file=$HOME/.config/tenyard/tofu/tenyard.tfvars
@@ -76,9 +78,9 @@ The resources were made by hand (steps 1, 7 and 9 below) and imported into the s
 an `imports.tf` that is in git history. A plan that wants to destroy or replace anything is not
 applied. When your IP changes, change `admin_ips` and apply.
 
-`infra/control-plane.yaml` is the cloud-init of a new control-plane server: k3s with the flags
+`hetzner/control-plane.yaml` is the cloud-init of a new control-plane server: k3s with the flags
 of steps 2 and 11. It has not run on a fresh server yet. The worker cloud-init and the
-autoscaler's pool config still come from `install/autoscaler/autoscaler.sh`.
+autoscaler's pool config still come from `infrastructure/autoscaler/autoscaler.sh`.
 
 ## Secrets
 
@@ -150,7 +152,7 @@ All commands run on the server as root, except where noted.
    k3s kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}'
    ```
 
-5. Create the namespace the agents run in (`install/cluster` has it too, so step 8 keeps it):
+5. Create the namespace the agents run in (`clusters/tenyard/cluster` has it too, so step 8 keeps it):
 
    ```
    k3s kubectl create namespace tenbox
@@ -178,12 +180,12 @@ All commands run on the server as root, except where noted.
    into `~/.local/bin`.
 
 8. From your computer: the namespace and a LimitRange that gives a container without resources
-   the `plan` class (`task/classes.yaml`), then the CSI driver v2.24.0:
+   the `plan` class (`run/classes.yaml`), then the CSI driver v2.24.0:
 
    ```
    export KUBECONFIG=~/.kube/tenyard.yaml
-   kubectl apply -k install/cluster
-   kubectl apply -k install/csi
+   kubectl apply -k clusters/tenyard/cluster
+   kubectl apply -k infrastructure/csi
    ```
 
 ## Workers
@@ -226,7 +228,7 @@ From your computer, once, on a server set up with the steps above:
     for pv in $(kubectl get pv -o name); do
       kubectl patch "$pv" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
     done
-    kubectl apply -k install/csi   # controller.patch.yaml: the CSI controller tolerates the control plane
+    kubectl apply -k infrastructure/csi   # controller.patch.yaml: the CSI controller tolerates the control plane
     ```
 
 11. With no box running, on the server: add the network name to the `hcloud` Secret, write
@@ -251,16 +253,16 @@ From your computer, once, on a server set up with the steps above:
     `InternalIP` and the public `ExternalIP`, and removes the `uninitialized` taint:
 
     ```
-    kubectl apply -k install/ccm
+    kubectl apply -k infrastructure/ccm
     kubectl get nodes -o custom-columns=NAME:.metadata.name,ID:.spec.providerID
     kubectl taint node <server> node-role.kubernetes.io/control-plane:NoSchedule
     ```
 
-13. The autoscaler (`install/autoscaler/`): three pools in hel1, from 0, in the order cx43,
+13. The autoscaler (`infrastructure/autoscaler/`): three pools in hel1, from 0, in the order cx43,
     cpx32, cpx42; a worker goes after 50 minutes unneeded:
 
     ```
-    install/autoscaler/autoscaler.sh <server public ip> 10.1.0.2
+    infrastructure/autoscaler/autoscaler.sh <server public ip> 10.1.0.2
     ```
 
     The worker joins with a bootstrap token (`k3s token create`), which can join workers only;
@@ -276,7 +278,7 @@ From your computer, once, on a server set up with the steps above:
 ## Metrics
 
 VictoriaMetrics single node keeps the cluster's metrics for a year, on the server next to the
-control plane (`install/monitoring/monitoring.yaml`). It scrapes every 30 s:
+control plane (`apps/monitoring/monitoring.yaml`). It scrapes every 30 s:
 
 - kube-state-metrics: what exists. Workers with their server type (`kube_node_labels`, label
   `node.kubernetes.io/instance-type`) and creation time, box pods with their `task`,
@@ -296,7 +298,7 @@ control plane (`install/monitoring/monitoring.yaml`). It scrapes every 30 s:
   VictoriaMetrics list the pods there; it reads no other namespace's pods.
 
 ```
-kubectl apply -f install/monitoring/monitoring.yaml
+kubectl apply -f apps/monitoring/monitoring.yaml
 kubectl patch pv "$(kubectl -n monitoring get pvc victoria-metrics -o jsonpath='{.spec.volumeName}')" \
   -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
 kubectl -n monitoring port-forward svc/victoria-metrics 8428   # then http://localhost:8428/vmui
@@ -307,7 +309,7 @@ the claim. Together the two pods ask for 150m and 320Mi of the server.
 
 ### Grafana
 
-Grafana shows one dashboard, Tenyard, over VictoriaMetrics (`install/monitoring/grafana/`):
+Grafana shows one dashboard, Tenyard, over VictoriaMetrics (`apps/monitoring/grafana/`):
 
 - **In numbers**: the whole cluster in the time range as plain numbers: tasks, projects, machine
   runs, agent hours (from the process groups), machine hours, the most runs at once, workers
@@ -338,12 +340,12 @@ change needs `kubectl -n monitoring delete pod -l app=grafana`.
 
 ```
 P=$(openssl rand -base64 18); echo "$P"; kubectl -n monitoring create secret generic grafana-admin --from-literal=password="$P"
-kubectl apply -k install/monitoring/grafana
+kubectl apply -k apps/monitoring/grafana
 kubectl -n monitoring port-forward svc/grafana 3000   # then http://localhost:3000, user admin
 ```
 
 On the tailnet (#59) Grafana is `https://grafana.<tailnet>.ts.net`, from any device of the
-tailnet and from nowhere else: `install/monitoring/tailnet.yaml` runs one Tailscale node
+tailnet and from nowhere else: `apps/monitoring/tailnet.yaml` runs one Tailscale node
 `grafana` in userspace mode (no privilege) that serves HTTPS to the Grafana Service. Once, in the
 Tailscale admin console: turn on MagicDNS and HTTPS certificates (DNS), add
 `"tagOwners": { "tag:k8s": ["autogroup:admin"] }` to the access controls, and make an auth key
@@ -352,7 +354,7 @@ any log:
 
 ```
 read -rs K; kubectl -n monitoring create secret generic tailscale-auth --from-literal=TS_AUTHKEY="$K"; unset K
-kubectl apply -f install/monitoring/tailnet.yaml
+kubectl apply -f apps/monitoring/tailnet.yaml
 ```
 
 The key is used once: the node key then lives in Secret `tailscale-grafana`, and a tagged node
@@ -361,8 +363,8 @@ does not expire. Delete `tailscale-auth` after the first start if you like.
 ## Logs and the egress proxy
 
 VictoriaLogs single node keeps the request lines of the egress proxy for a year, at most 8 GiB, on
-its own 10 GB volume next to VictoriaMetrics (`install/monitoring/logs.yaml`). The proxy
-(`install/egress`) runs on the control-plane server, so it never keeps a worker up: two copies of
+its own 10 GB volume next to VictoriaMetrics (`apps/monitoring/logs.yaml`). The proxy
+(`apps/egress`) runs on the control-plane server, so it never keeps a worker up: two copies of
 one pod, each with the injector (a native sidecar, "The injector"), Squid, and Fluent Bit that
 takes Squid's lines over TCP on the pod's loopback and posts them to VictoriaLogs. All run as
 non-root users with a read-only root file system; a PodDisruptionBudget keeps one copy up. A
@@ -384,11 +386,11 @@ LogsQL in the UI: `stream:egress | stats by (host) count()` lists every host the
 
 ## The injector
 
-The injector is the first container of the proxy pod (`install/egress/proxy.yaml`), a native
+The injector is the first container of the proxy pod (`apps/egress/proxy.yaml`), a native
 sidecar: Squid starts once the injector listens, and reaches it on `127.0.0.1:3129`; the injector
 stops after Squid. It runs as a non-root user with a read-only root file system;
 `docs/reference.md` says what it does. Its CA
-certificate is `install/egress/injector-ca.crt` (public, in git); the CA key and the injector's
+certificate is `apps/egress/injector-ca.crt` (public, in git); the CA key and the injector's
 token for Tenport are the Secret `egress/injector`, the token the same as the `injector-token` of
 `tenport/run-credentials`. The injector asks Tenport since tenyard #131, so a Job of
 `tenbox machine run`, whose placeholder the tenbox server writes, has no GitHub until the CLI
@@ -409,7 +411,7 @@ subjectKeyIdentifier = hash
 nameConstraints = critical, permitted;DNS:github.com, permitted;DNS:api.github.com, permitted;DNS:api.linear.app, permitted;DNS:api.clickup.com
 EOF
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca.key
-openssl req -x509 -new -key ca.key -days 1826 -out install/egress/injector-ca.crt -config ca.cnf -extensions v3_ca
+openssl req -x509 -new -key ca.key -days 1826 -out apps/egress/injector-ca.crt -config ca.cnf -extensions v3_ca
 ```
 
 Then `ca.key` goes into `secrets/egress/injector.sops.yaml` ("Secrets") and is deleted. The
@@ -418,7 +420,7 @@ injector, a name in the `credential` acl of `squid.conf` and a name in the CA's 
 
 ## Audit: Tetragon
 
-Tetragon (`install/tetragon`) records from the kernel of each worker, outside the box, what the
+Tetragon (`apps/tetragon`) records from the kernel of each worker, outside the box, what the
 processes of a box do: every exec and exit (binary, arguments, parent, uid, time), every outgoing
 TCP connection (policy `box-connect`), every open of a login file (`.claude/.credentials.json`,
 `.config/gh/hosts.yml`, `tenbox.local.yaml`) and every write under `/etc`, `/usr` or `/opt`
@@ -443,7 +445,7 @@ The chart has no plain YAML release: `tetragon.yaml` is `helm template` of the c
 ```
 docker run --rm -v "$PWD":/w -w /w alpine/helm:3.19.0 pull tetragon --repo https://helm.cilium.io --version <v> --untar
 docker run --rm -v "$PWD":/w -w /w alpine/helm:3.19.0 template tetragon ./tetragon --namespace tetragon \
-  -f install/tetragon/values.yaml > install/tetragon/tetragon.yaml
+  -f apps/tetragon/values.yaml > apps/tetragon/tetragon.yaml
 ```
 
 LogsQL (port-forward as above): every command of a task in order,
@@ -461,7 +463,7 @@ the login files. Under gVisor the host kernel would see only `runsc`, not the bo
 
 The tenbox server (`server/` of enojen/tenbox, image `ghcr.io/enojen/tenbox-server`, private)
 runs in namespace `tenbox-server` on the server, next to the control plane
-(`install/server/server.yaml`):
+(`apps/tenbox-server/server.yaml`):
 
 - Its SQLite file is `/data/server.db` on a 10 GB Hetzner volume kept with `Retain`.
 - The CronJob `backup` writes `/data/backups/server-<date>.db` at 03:00 UTC with
@@ -488,7 +490,7 @@ runs in namespace `tenbox-server` on the server, next to the control plane
 ```
 cat hcloud-readonly-token | kubectl -n tenbox-server create secret generic hcloud --from-file=token=/dev/stdin
 read -rs U; kubectl -n tenbox-server create secret generic ntfy --from-literal=url="$U"; unset U
-kubectl apply -f install/server/server.yaml
+kubectl apply -f apps/tenbox-server/server.yaml
 kubectl -n tenbox get secret ghcr -o json \
   | jq '{apiVersion, kind, type, data, metadata: {name: .metadata.name, namespace: "tenbox-server"}}' \
   | kubectl apply -f -
@@ -506,19 +508,19 @@ sha as the tag, and the digest of a tag is listed by
 gh api /user/packages/container/tenbox-server/versions -q '.[] | "\(.name) \(.metadata.container.tags)"'
 ```
 
-Then `kubectl apply -f install/server/server.yaml`.
+Then `kubectl apply -f apps/tenbox-server/server.yaml`.
 
 ## Tenport
 
 Tenport (enojen/tenport, image `ghcr.io/enojen/tenport-server`, public) takes over from the
 tenbox server step by step (enojen/tenport, `docs/capabilities.md`, section 9). It runs in
-namespace `tenport` on the server, next to the control plane (`install/tenport/`):
+namespace `tenport` on the server, next to the control plane (`apps/tenport/`):
 
 - Its SQLite file is `/data/tenport.db` on a 10 GB Hetzner volume kept with `Retain`. It has no
   backup yet: the `backup` command comes in a later step, and today it holds only accounts.
 - The Service `tenport:8080` answers inside the cluster only. People reach Tenport at
   `https://tenport.<tailnet>.ts.net`, from the devices of the tailnet only: a Tailscale node
-  `tenport` like Grafana's (`install/tenport/tailnet.yaml`).
+  `tenport` like Grafana's (`apps/tenport/tailnet.yaml`).
 - It runs as user 65534 with a read-only root file system. Its Role in namespace `tenbox`
   starts the Jobs and writes their Secrets.
 - It does not start without its keys, each a Secret of `secrets/tenport/` mounted as a file:
@@ -526,7 +528,7 @@ namespace `tenport` on the server, next to the control plane (`install/tenport/`
   injector token (`run-credentials`), and the GitHub App key (`github-app`, the key of
   `tenbox-server/github-app`). `docs/tokens.md` says what each can do.
 - GitHub sends the App's webhooks to `https://tenport-webhook.<tailnet>.ts.net/github/webhook`:
-  a second Tailscale node `tenport-webhook` (`install/tenport/tailnet.yaml`) with Tailscale
+  a second Tailscale node `tenport-webhook` (`apps/tenport/tailnet.yaml`) with Tailscale
   Funnel, so the internet reaches it. It serves this one path and answers 404 on any other, so
   the rest of Tenport stays on the tailnet. Tenport checks the signature of each delivery with
   the Secret `github-webhook` (`secrets/tenport/`).
@@ -585,7 +587,7 @@ changes that line; Tenport's `server.yml` pushes every commit with its sha as th
 
 ## Registry
 
-zot (`install/registry/`) keeps the project images: the check runtime pushes `<project>:<sha>`,
+zot (`apps/registry/`) keeps the project images: the check runtime pushes `<project>:<sha>`,
 the project runtime and every node pull it. One replica on the server next to the control plane,
 its images on a 20 GiB `hcloud-volumes` volume and not in the bucket, so a push and a pull stay on
 the cluster's network; git builds the images again, so they are not in the backup. The Service
@@ -598,12 +600,12 @@ users and what they may do are in `config.json`: `buildkit` reads, pushes and ov
 untagged manifests after 24 hours.
 
 Each node pulls from it with the k3s file `/etc/rancher/k3s/registries.yaml`
-(`install/registry/registries.yaml`, with the `node` password). `autoscaler.sh` writes it into the
+(`apps/registry/registries.yaml`, with the `node` password). `autoscaler.sh` writes it into the
 cloud-init of each new worker. On the control-plane server, once and after each change of the
 `node` password (it restarts k3s, only when the file changed):
 
 ```
-install/registry/server-registries.sh <server ssh host>
+apps/registry/server-registries.sh <server ssh host>
 ```
 
 `tools/check-registry.sh` runs the config in a throwaway zot container and calls it with both
@@ -612,7 +614,7 @@ run a pod with `image: registry.registry.svc.cluster.local:5000/<name>:<tag>` on
 
 ## BuildKit
 
-One BuildKit daemon (`install/buildkit/`) builds the project images of the check runs and keeps
+One BuildKit daemon (`apps/buildkit/`) builds the project images of the check runs and keeps
 its cache on its own volume: 50 GiB of `hcloud-volumes`, which outlives the pod and the node, so
 every build is warm and no cache goes to or comes from a registry. The StatefulSet `buildkitd` in
 namespace `buildkit` has no `replicas` field, so Flux does not own it and keeps the value in the
@@ -677,7 +679,7 @@ build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 an
 `box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run on the cluster: the
 worker agent, the check runtime and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
 bun, claude (the version is pinned, no self-update), `buildctl` copied from the same
-`moby/buildkit` tag and digest as `install/buildkit/`, and Tenbox at `/opt/tenbox` from the
+`moby/buildkit` tag and digest as `apps/buildkit/`, and Tenbox at `/opt/tenbox` from the
 build arg `TENBOX_REF` (a full sha) with its Claude Code plugin installed for the user `tenbox`
 (uid 1000, the only user). It has no `gh`, no `sudo` and no boot script: each Job template gives
 its own command. `/etc/tenbox-image.json` holds the Tenbox ref and the versions of bun, node,
@@ -693,7 +695,7 @@ new node, and a pod in `tenbox` that runs `tenbox help`, `claude plugin list` an
 
 ## Backups
 
-The CronJob `offsite-backup` (`install/backup/`) runs at 03:30 UTC on the control-plane server
+The CronJob `offsite-backup` (`apps/backup/`) runs at 03:30 UTC on the control-plane server
 and puts two files in the bucket `tenyard-backups` of Hetzner Object Storage (hel1), both
 encrypted with age to the key of Tenyard:
 
@@ -726,7 +728,7 @@ Secrets; this keeps them out of a copy of the datastore.
 
 `tools/check-backup.sh` prints `k3s secrets encrypted: <n> of <all>`, read from a day's backup.
 
-A new server gets the flag at install (`infra/control-plane.yaml`, steps 2 and 11). The server
+A new server gets the flag at install (`hetzner/control-plane.yaml`, steps 2 and 11). The server
 of 2026-11 was installed without it and gets it once, on the server, by the steps of the k3s
 docs for one server (`k3s secrets-encrypt`, k3s v1.35.3 and later). The API answers nothing
 during the two restarts, a few seconds each; pods keep running.
@@ -761,7 +763,7 @@ Changing the key later is `k3s secrets-encrypt rotate-keys` and one restart; not
 Two cases, both tried in the rehearsal of 2026-11-07 (`docs/numbers.md`, #69).
 
 **The control-plane server is lost, the project is not** (the workers, the volumes and the
-network are still there). A new server from `infra/` (`tofu apply` makes it again, at
+network are still there). A new server from `hetzner/` (`tofu apply` makes it again, at
 10.1.0.2), then the k3s datastore of the newest backup in place of the empty one, before k3s
 has written much:
 
@@ -791,8 +793,8 @@ agent, or its autoscaler and CSI driver act on this project.
 and `tools/apply-secrets.sh`.
 
 1. In the Hetzner console: the project, a read and write API token, and the SSH keys `tenzel`
-   (for `infra/`) and `main` (the autoscaler gives it to each worker, `HCLOUD_SSH_KEY`).
-2. `infra/`: a new state file and `tofu apply`. `location` picks another place when `hel1`
+   (for `hetzner/`) and `main` (the autoscaler gives it to each worker, `HCLOUD_SSH_KEY`).
+2. `hetzner/`: a new state file and `tofu apply`. `location` picks another place when `hel1`
    has no cx33 (`resource_unavailable`; in the rehearsal, hel1 and fsn1 had none, nbg1 did).
    k3s is ready about 1 minute after the server.
 3. The kubeconfig: `/etc/rancher/k3s/k3s.yaml` of the server, with its public IP.
@@ -801,9 +803,9 @@ and `tools/apply-secrets.sh`.
 5. Flux ("The cluster in git: Flux"): it applies the layers; the CCM initializes the node and
    the CSI driver makes the volumes. The layer `infrastructure` waits for the autoscaler, which
    waits for its Secret: the next step.
-6. `install/autoscaler/autoscaler.sh <server> 10.1.0.2`, once Flux has made its Deployment.
+6. `infrastructure/autoscaler/autoscaler.sh <server> 10.1.0.2`, once Flux has made its Deployment.
 7. `tools/restore-server.sh <day>`: the server's database from the backup.
-8. `install/check.sh`: the autoscaler starts a worker for it (2 minutes).
+8. `tools/check-cluster.sh`: the autoscaler starts a worker for it (2 minutes).
 9. The login sync of tenbox sends the login again
    (`systemctl --user start tenbox-login-sync.service`), and Tenport writes
    `agent-<agent id>`; then a task Job.
@@ -813,7 +815,7 @@ and record `volume.removed` and `node.removed` for each, at the start.
 
 ## Check
 
-`install/check.sh` runs a pod that writes a file to a new volume, reads it back, reaches
+`tools/check-cluster.sh` runs a pod that writes a file to a new volume, reads it back, reaches
 the internet and prints its cores, then deletes the pod and the volume. Run it from your
 computer with `KUBECONFIG` set. The volume costs money while it exists; the script
 removes it.
@@ -832,18 +834,18 @@ hcloud server rebuild --image <snapshot id> <server>
 | | |
 |---|---|
 | k3s | v1.36.5+k3s1 (stable channel, 2026-10-21) |
-| Hetzner CSI driver | v2.24.0, `install/csi/hcloud-csi.yml` |
-| Hetzner cloud-controller-manager | v1.39.2, `install/ccm/ccm-networks.yaml` |
+| Hetzner CSI driver | v2.24.0, `infrastructure/csi/hcloud-csi.yaml` |
+| Hetzner cloud-controller-manager | v1.39.2, `infrastructure/ccm/ccm-networks.yaml` |
 | cluster-autoscaler | v1.36.1 |
 | VictoriaMetrics single node | v1.154.1 |
 | VictoriaLogs single node | v1.53.0 |
 | Squid (egress proxy) | 6.14, image `ubuntu/squid:6.6-24.04_edge` |
 | Fluent Bit (egress proxy, Tetragon) | 5.1.5 |
-| Tetragon | chart and agent 1.8.0, runtime hook v0.9, `install/tetragon/values.yaml` |
+| Tetragon | chart and agent 1.8.0, runtime hook v0.9, `apps/tetragon/values.yaml` |
 | kube-state-metrics | v2.20.0 |
-| procs (box sidecar) | enojen/tenport commit and digest, `task/job.yaml` |
-| tenbox server | enojen/tenbox commit and digest, `install/server/server.yaml` |
-| zot (registry) | v2.1.24, `install/registry/registry.yaml` |
-| BuildKit | v0.35.1 rootless, `install/buildkit/buildkit.yaml` |
-| nginx (registry proxy of BuildKit) | 1.28 unprivileged, `install/buildkit/buildkit.yaml` |
+| procs (box sidecar) | enojen/tenport commit and digest, `run/job.yaml` |
+| tenbox server | enojen/tenbox commit and digest, `apps/tenbox-server/server.yaml` |
+| zot (registry) | v2.1.24, `apps/registry/registry.yaml` |
+| BuildKit | v0.35.1 rootless, `apps/buildkit/buildkit.yaml` |
+| nginx (registry proxy of BuildKit) | 1.28 unprivileged, `apps/buildkit/buildkit.yaml` |
 | kubectl on the computer | v1.36.5 |

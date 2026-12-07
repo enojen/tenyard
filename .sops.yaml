@@ -1,4 +1,4 @@
-# Every Secret in secrets/ is encrypted to the age key of Tenyard (install/README.md, "Secrets").
+# Every Secret in secrets/ is encrypted to the age key of Tenyard (docs/operations.md, "Secrets").
 # Only data and stringData are encrypted; the name, the namespace and the type stay readable.
 creation_rules:
   - path_regex: secrets/[a-z0-9-]+/[a-z0-9.-]+\.sops\.yaml$

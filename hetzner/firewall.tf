@@ -21,7 +21,7 @@ resource "hcloud_firewall" "control_plane" {
 
 # The workers: no inbound rule. The private network is not filtered, and a worker needs nothing
 # from the internet. The autoscaler puts each new worker in it (HCLOUD_FIREWALL in
-# install/autoscaler/autoscaler.yaml), so this code leaves the list of its servers alone.
+# infrastructure/autoscaler/autoscaler.yaml), so this code leaves the list of its servers alone.
 resource "hcloud_firewall" "worker" {
   name   = "tenyard-worker"
   labels = { app = "tenyard" }

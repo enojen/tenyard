@@ -13,7 +13,7 @@ checks:
     manifests: tools/check-manifests.sh
     scripts: tools/check-scripts.sh
     secrets: tools/check-secrets.sh
-    infra: tools/check-infra.sh
+    hetzner: tools/check-hetzner.sh
     alerts: tools/check-alerts.sh
     registry: tools/check-registry.sh
     buildkit: tools/check-buildkit.sh

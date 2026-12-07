@@ -2,8 +2,8 @@
 # section 9), in its own namespace, on the server next to the control plane. Its SQLite file sits
 # on a Hetzner volume. The Service is reachable inside the cluster only; people reach Tenport over
 # the tailnet, and GitHub reaches its /github/webhook through a Funnel node (tailnet.yaml). Its
-# account may start, read and delete the Jobs of namespace tenbox, from the Job template of task/.
-# The first admin: install/README.md, "Tenport".
+# account may start, read and delete the Jobs of namespace tenbox, from the Job template of run/.
+# The first admin: docs/operations.md, "Tenport".
 apiVersion: v1
 kind: ServiceAccount
 metadata: { name: tenport, namespace: tenport }
