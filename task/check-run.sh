@@ -34,7 +34,7 @@ trust_injector_ca() {
 
 fetch_sha() {
   git -C "$repo_dir" init --quiet \
-    && git -C "$repo_dir" fetch --quiet --depth 1 "https://x-access-token:$GITHUB_TOKEN@github.com/$TENBOX_REPO.git" "$TENBOX_SHA" \
+    && git -C "$repo_dir" fetch --quiet --depth 1 "${TENBOX_REPO/https:\/\//https://x-access-token:$GITHUB_TOKEN@}" "$TENBOX_SHA" \
     && git -C "$repo_dir" checkout --quiet FETCH_HEAD
 }
 

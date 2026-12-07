@@ -60,7 +60,7 @@ run_case() {
   export CASE_DIR
   if ! env -i PATH="$stubs:$PATH" HOME="$CASE_DIR/home" CASE_DIR="$CASE_DIR" \
     GITHUB_TOKEN=tbxph_test TENBOX_INJECTOR_CA="$tmp/injector-ca.crt" \
-    TENBOX_TASK=TEN-1 TENBOX_PROJECT=demo TENBOX_PROJECT_ID=p1 TENBOX_REPO=owner/demo TENBOX_SHA=abc123 \
+    TENBOX_TASK=TEN-1 TENBOX_PROJECT=demo TENBOX_PROJECT_ID=p1 TENBOX_REPO=https://github.com/owner/demo.git TENBOX_SHA=abc123 \
     TENBOX_SETUP='echo setup >> "$CASE_DIR/order"' \
     TENBOX_CHECKS=$'unit=echo unit >> "$CASE_DIR/order"\nlint=echo lint >> "$CASE_DIR/order"' \
     TENBOX_BUILD_IMAGE=yes TENPORT_URL=http://tenport.test TENPORT_TOKEN=run-token \
@@ -91,7 +91,7 @@ CASE_DIR="$tmp/clone-never-works"
 mkdir -p "$CASE_DIR"
 echo 100 > "$CASE_DIR/clone-failures"
 run_case clone-never-works
-expect_event false "clone of owner/demo at abc123 failed"
+expect_event false "clone of https://github.com/owner/demo.git at abc123 failed"
 [ "$(called 'sleep')" -ge 5 ] || fail "the clone did not retry"
 [ ! -e "$CASE_DIR/order" ] || fail "setup ran without a clone"
 
