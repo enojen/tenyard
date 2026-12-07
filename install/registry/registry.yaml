@@ -1,0 +1,73 @@
+# The registry of the project images: zot, one replica, on the server next to the control plane.
+# The images sit on a Hetzner volume, not in the bucket: a push and a pull stay on the cluster's
+# network, and git builds the images again, so they are not in the backup. The Service has a fixed
+# address, as the containerd of a node does not read the cluster DNS: registries.yaml of
+# install/registry gives it to each node. Only the BuildKit pods and the nodes reach it. The
+# users, what they may do and how long a tag stays are in config.json.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: registry, namespace: registry }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: hcloud-volumes
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: registry, namespace: registry }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: registry } }
+  template:
+    metadata: { labels: { app: registry } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "true" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      securityContext: { runAsUser: 65534, runAsGroup: 65534, runAsNonRoot: true, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: zot
+          image: ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
+          ports: [{ containerPort: 5000, name: registry }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          startupProbe: { tcpSocket: { port: registry }, periodSeconds: 2, failureThreshold: 30 }
+          readinessProbe: { tcpSocket: { port: registry }, periodSeconds: 5 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/zot, readOnly: true }
+            - { name: users, mountPath: /auth, readOnly: true }
+            - { name: data, mountPath: /var/lib/registry }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: registry } }
+        - { name: users, secret: { secretName: users, defaultMode: 0440 } }
+        - { name: data, persistentVolumeClaim: { claimName: registry } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: registry, namespace: registry }
+spec:
+  clusterIP: 10.43.0.50
+  selector: { app: registry }
+  ports: [{ port: 5000, targetPort: registry, name: registry }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: registry, namespace: registry }
+spec:
+  podSelector: { matchLabels: { app: registry } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: buildkit } }
+          podSelector: { matchLabels: { app: buildkit } }
+        - ipBlock: { cidr: 10.1.0.0/24 }
+      ports: [{ protocol: TCP, port: 5000 }]

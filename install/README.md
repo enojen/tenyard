@@ -9,7 +9,7 @@ them, so pods see 3 cores and about 6 GB.
 
 Every object of the cluster that lives in git has one kustomization per component under
 `install/`: `cluster` (every namespace, the LimitRange and the box egress policy), `ccm`, `csi`, `autoscaler`,
-`monitoring` (with VictoriaLogs, Grafana and its tailnet node), `egress`, `tetragon`, `server` and `backup`. An upstream file (the
+`monitoring` (with VictoriaLogs, Grafana and its tailnet node), `egress`, `tetragon`, `server`, `registry` and `backup`. An upstream file (the
 CSI driver, the CCM, Tetragon's chart output) is kept as its release ships it, and every change to it is a patch next to
 it.
 
@@ -583,6 +583,31 @@ The image names one commit of enojen/tenport and its digest. A new Tenport is a 
 changes that line; Tenport's `server.yml` pushes every commit with its sha as the tag, and
 `docker buildx imagetools inspect ghcr.io/enojen/tenport-server:<sha>` prints the digest.
 
+## Registry
+
+zot (`install/registry/`) keeps the project images: the check runtime pushes `<project>:<sha>`,
+the project runtime and every node pull it. One replica on the server next to the control plane,
+its images on a 20 GiB `hcloud-volumes` volume and not in the bucket, so a push and a pull stay on
+the cluster's network; git builds the images again, so they are not in the backup. The Service
+has the fixed address `10.43.0.50:5000`, plain HTTP, inside the cluster only, and its network
+policy admits the nodes (10.1.0.0/24) and the pods `app: buildkit` of namespace `buildkit`. The
+users and what they may do are in `config.json`: `buildkit` reads, pushes and overwrites a tag,
+`node` only reads, nobody else gets in. A tag that was neither pushed nor pulled in 7 days goes,
+untagged manifests after 24 hours.
+
+Each node pulls from it with the k3s file `/etc/rancher/k3s/registries.yaml`
+(`install/registry/registries.yaml`, with the `node` password). `autoscaler.sh` writes it into the
+cloud-init of each new worker. On the control-plane server, once and after each change of the
+`node` password (it restarts k3s, only when the file changed):
+
+```
+install/registry/server-registries.sh <server ssh host>
+```
+
+`tools/check-registry.sh` runs the config in a throwaway zot container and calls it with both
+users. The first image to try: push with the `buildkit` password from `secrets/registry/`, then
+run a pod with `image: 10.43.0.50:5000/<name>:<tag>` on a new worker.
+
 ## Backups
 
 The CronJob `offsite-backup` (`install/backup/`) runs at 03:30 UTC on the control-plane server
@@ -735,4 +760,5 @@ hcloud server rebuild --image <snapshot id> <server>
 | kube-state-metrics | v2.20.0 |
 | procs (box sidecar) | enojen/tenport commit and digest, `task/job.yaml` |
 | tenbox server | enojen/tenbox commit and digest, `install/server/server.yaml` |
+| zot (registry) | v2.1.24, `install/registry/registry.yaml` |
 | kubectl on the computer | v1.36.5 |

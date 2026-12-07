@@ -1,0 +1,9 @@
+# The registry of the project images (zot): the check runtime pushes `<project>:<sha>`, the nodes
+# pull it. Its config is config.json, its Secrets are secrets/registry/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [registry.yaml]
+configMapGenerator:
+  - name: registry
+    namespace: registry
+    files: [config.json]

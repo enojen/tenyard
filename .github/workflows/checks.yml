@@ -25,3 +25,5 @@ jobs:
         run: tools/check-infra.sh
       - name: Alerts
         run: tools/check-alerts.sh
+      - name: Registry
+        run: tools/check-registry.sh

@@ -15,5 +15,6 @@ checks:
     secrets: tools/check-secrets.sh
     infra: tools/check-infra.sh
     alerts: tools/check-alerts.sh
+    registry: tools/check-registry.sh
 
 id: dnpwi3

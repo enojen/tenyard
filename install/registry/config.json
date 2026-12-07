@@ -1,0 +1,38 @@
+{
+  "distSpecVersion": "1.1.0",
+  "storage": {
+    "rootDirectory": "/var/lib/registry",
+    "gc": true,
+    "gcDelay": "1h",
+    "gcInterval": "1h",
+    "retention": {
+      "dryRun": false,
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": ["**"],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [{ "patterns": [".*"], "pulledWithin": "168h", "pushedWithin": "168h" }]
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "auth": { "htpasswd": { "path": "/auth/htpasswd" } },
+    "accessControl": {
+      "repositories": {
+        "**": {
+          "policies": [
+            { "users": ["buildkit"], "actions": ["read", "create", "update"] },
+            { "users": ["node"], "actions": ["read"] }
+          ],
+          "defaultPolicy": []
+        }
+      }
+    }
+  },
+  "log": { "level": "info" }
+}

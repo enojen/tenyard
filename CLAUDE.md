@@ -24,4 +24,4 @@ what is here; `install/README.md` how the cluster is built, run and rebuilt.
   issues or PRs.
 - Every tool is pinned by version and sha256 in `tools/install.sh`; an image by tag and digest.
 - Before a PR: `tools/check-manifests.sh`, `check-scripts.sh`, `check-secrets.sh`,
-  `check-infra.sh` and `check-alerts.sh` (the checks of `tenbox.yaml` and CI).
+  `check-infra.sh`, `check-alerts.sh` and `check-registry.sh` (the checks of `tenbox.yaml` and CI).
