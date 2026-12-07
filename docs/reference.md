@@ -107,6 +107,21 @@ The box logs that peak as its last line, `tenbox-boot: memory peak <MiB> MiB, cp
 `install/cluster/limitrange.yaml` gives a container that names no resources, such as a pod made by
 hand, the `plan` class, without a CPU limit too.
 
+### A check run: `task/check-run.yaml`
+
+A check run is one Job of the box image for one pushed sha: `task/check-run.sh` (the ConfigMap
+`check-run-script` of namespace `tenbox`) clones the repository at the sha through the egress
+proxy with the run placeholder, runs the `setup` and each check of the full tier, builds the
+Dockerfile of the clone's root with `buildctl` and pushes
+`registry.registry.svc.cluster.local:5000/<project>:<sha>` when the request wants the image, sends
+`check.finished` to Tenport and runs `tenbox next`. A failed clone, setup, check or build is a red
+`check.finished` with the reason in `summary`; the Job still ends green. Tenport fills the
+`__X__` fields (`__SHA__`, `__SETUP__`, `__CHECKS__` with one `name=command` per line,
+`__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`) and adds the database sidecar of the
+full tier as a service patch. The pod reads the run token from the Secret
+`task-<name>-<run>-token`, key `token` (Tenport writes it, Part F), and `GITHUB_TOKEN` from the
+run placeholder. `tools/check-check-run.sh` runs the script against stubs.
+
 ### Services
 
 A project whose tests need a database gets it as a service: a sidecar container in the pod of
