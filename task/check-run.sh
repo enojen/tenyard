@@ -74,7 +74,7 @@ buildctl_client() {
 }
 
 wait_for_daemon() {
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 150); do
     buildctl_client debug workers > /dev/null 2>&1 && return 0
     sleep 2
   done

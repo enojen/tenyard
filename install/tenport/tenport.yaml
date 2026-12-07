@@ -29,6 +29,21 @@ metadata: { name: tenport-runs, namespace: tenbox }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: tenport-runs }
 subjects: [{ kind: ServiceAccount, name: tenport, namespace: tenport }]
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: tenport-buildkitd-scale, namespace: buildkit }
+rules:
+  - apiGroups: [apps]
+    resources: [statefulsets/scale]
+    resourceNames: [buildkitd]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: tenport-buildkitd-scale, namespace: buildkit }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: tenport-buildkitd-scale }
+subjects: [{ kind: ServiceAccount, name: tenport, namespace: tenport }]
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: { name: tenport, namespace: tenport }
