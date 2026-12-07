@@ -1,6 +1,8 @@
 # The BuildKit daemon of the check runs: buildkitd keeps its build cache on a volume that outlives
-# the pod and the node, so each build is warm. Replicas stay 0; Tenport sets 1 when a check run
-# needs it and 0 after an idle time, and the autoscaler removes the empty node.
+# the pod and the node, so each build is warm. The manifest has no replicas field: Flux then does
+# not own it and keeps the value in the cluster. Tenport sets 1 when a check run needs it and 0
+# after an idle time, and the autoscaler removes the empty node. A new cluster starts with 1
+# replica until Tenport sets 0.
 # buildkitd runs rootless, as in the trial: without a process sandbox, with the seccomp and AppArmor
 # profiles unconfined, which a rootless build needs to make its user namespace. Only this pod has
 # these settings. A build step can signal other processes of the daemon, so one build can stop
@@ -20,7 +22,6 @@ metadata:
     ignore-check.kube-linter.io/no-read-only-root-fs: "rootlesskit and the build steps write to the root filesystem of the daemon container"
     ignore-check.kube-linter.io/unset-cpu-requirements: "the cores of a build are the node's; only a request is set"
 spec:
-  replicas: 0
   serviceName: buildkitd
   selector: { matchLabels: { app: buildkit } }
   template:

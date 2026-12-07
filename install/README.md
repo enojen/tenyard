@@ -615,8 +615,9 @@ run a pod with `image: registry.registry.svc.cluster.local:5000/<name>:<tag>` on
 One BuildKit daemon (`install/buildkit/`) builds the project images of the check runs and keeps
 its cache on its own volume: 50 GiB of `hcloud-volumes`, which outlives the pod and the node, so
 every build is warm and no cache goes to or comes from a registry. The StatefulSet `buildkitd` in
-namespace `buildkit` has 0 replicas; Tenport sets 1 when a check run needs it and 0 after an idle
-time, and the autoscaler removes the empty node. The garbage collection keeps the cache under
+namespace `buildkit` has no `replicas` field, so Flux does not own it and keeps the value in the
+cluster. Tenport sets 1 when a check run needs it and 0 after an idle time, and the autoscaler
+removes the empty node. A new cluster starts with 1 replica until Tenport sets 0. The garbage collection keeps the cache under
 40 GB (`buildkitd.toml`).
 
 - It runs rootless, as in the trial: `--oci-worker-no-process-sandbox`, `seccompProfile` and
