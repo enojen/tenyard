@@ -1,0 +1,15 @@
+[grpc]
+  address = ["tcp://0.0.0.0:1234"]
+
+[grpc.tls]
+  cert = "/etc/buildkit/tls/cert.pem"
+  key = "/etc/buildkit/tls/key.pem"
+  ca = "/etc/buildkit/tls/ca.pem"
+
+[worker.oci]
+  gc = true
+  reservedSpace = "10GB"
+  maxUsedSpace = "40GB"
+
+[registry."registry.registry.svc.cluster.local:5000"]
+  http = true
