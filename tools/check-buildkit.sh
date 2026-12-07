@@ -98,7 +98,7 @@ done
 [ "$ready" = 1 ] || { docker logs "${containers[2]}" >&2; fail "buildkitd does not answer a client of its CA"; }
 
 if build_and_push "$tmp/ca" > "$tmp/build.log" 2>&1; then
-  tag_digest="$(docker run --rm --network "$network" curlimages/curl:8.11.1 -s -u buildkit:test-buildkit-password \
+  tag_digest="$(docker run --rm --network "$network" curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -s -u buildkit:test-buildkit-password \
     -H 'Accept: application/vnd.oci.image.manifest.v1+json' -o /dev/null -w '%{http_code}' \
     "http://$registry_name:5000/v2/check/manifests/one")"
   [ "$tag_digest" = 200 ] || fail "the image is not in the registry after the push (HTTP $tag_digest)"
@@ -107,7 +107,7 @@ else
   fail "buildctl without a registry password cannot build and push"
 fi
 
-anonymous="$(docker run --rm --network "$network" curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}' "http://$registry_name:5000/v2/")"
+anonymous="$(docker run --rm --network "$network" curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -s -o /dev/null -w '%{http_code}' "http://$registry_name:5000/v2/")"
 [ "$anonymous" = 401 ] || fail "the registry answers an anonymous request with HTTP $anonymous, expected 401"
 
 if buildctl "$tmp/other" debug workers > /dev/null 2>&1; then fail "buildkitd answers a client of another CA"; fi
