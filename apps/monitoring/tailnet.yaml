@@ -3,7 +3,7 @@
 # port: only the devices of the tailnet reach it. Userspace networking, so the pod needs no
 # privilege and no capability. Its state (node key, certificate) lives in Secret
 # `tailscale-grafana`, so a restart keeps the same node; the one-time auth key comes from Secret
-# `tailscale-auth`, made by hand (install/README.md, "Grafana").
+# `tailscale-auth`, made by hand (docs/operations.md, "Grafana").
 apiVersion: v1
 kind: ServiceAccount
 metadata: { name: tailscale-grafana, namespace: monitoring }

@@ -1,16 +1,16 @@
 # Reference
 
-What Tenyard is made of today and how it behaves, as built. `install/README.md` says how the
+What Tenyard is made of today and how it behaves, as built. `docs/operations.md` says how the
 cluster is built, run and rebuilt; `docs/numbers.md` holds the measurements.
 
-## One run: `task/`
+## One run: `run/`
 
 One agent run is one Job: the box image, one tenbox command, the task's home on
 `/home/tenbox` (an `emptyDir` of at most 8 GiB on the node's disk), the secrets as env. The box
 downloads the task archive from the bucket at boot and uploads the home at its end, without
 `node_modules` and the package caches, so the next run of the task continues from it; the pod
 ends when the command and the claude session it left behind are done. The agent fills the
-`__X__` fields of `task/job.yaml`, with two presigned URLs of the task's archive
+`__X__` fields of `run/job.yaml`, with two presigned URLs of the task's archive
 (`__ARCHIVE_GET__`, `__ARCHIVE_PUT__`) and the project's `setup` (`__SETUP__`), and posts it to the
 cluster API; the bucket key stays with the agent. The archives live in the bucket
 `tenbox-enojen` under `tasks/<project id>/<task>.tar.zst`, and a rule deletes an archive 30 days
@@ -33,19 +33,19 @@ deleted 10 minutes after it ends. Its CPU and RAM come from a resource class (be
 runs on the server: a Job that fits on no worker makes the autoscaler add one, and the box
 starts there in about 2 minutes instead of 20 s (`docs/numbers.md`); a worker with no box
 goes after 50 minutes, counted from its last box, not from its billed hour (#33 changes that;
-`install/README.md`, "Workers").
+`docs/operations.md`, "Workers").
 
 The box runs as `tenbox` (uid 1001), not root, with no privilege escalation, no capabilities
 and the runtime's default seccomp profile; the pod's `fsGroup` gives a new volume to its group.
 A pod of namespace `tenbox` reaches DNS and the internet only: the NetworkPolicy `box-egress`
-(`install/cluster/networkpolicy.yaml`) drops its traffic to the private ranges, the link-local
+(`clusters/tenyard/cluster/networkpolicy.yaml`) drops its traffic to the private ranges, the link-local
 range with the cloud metadata endpoint, and so to the cluster API, the nodes and other pods.
 Ingress is open, so the procs sidecar is still scraped. A pod gets at most 2048 PIDs (the
-workers' kubelet, `install/autoscaler/worker-cloud-init.yaml`), and the box at most 4Gi of the
+workers' kubelet, `infrastructure/autoscaler/worker-cloud-init.yaml`), and the box at most 4Gi of the
 node's disk outside its volume (`ephemeral-storage`, request 256Mi): past it the kubelet evicts
 the pod (`docs/numbers.md`, "PIDs and local disk of a box").
 
-The box goes out through the egress proxy, Squid in namespace `egress` (`install/egress`): the
+The box goes out through the egress proxy, Squid in namespace `egress` (`apps/egress`): the
 Job sets `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` (localhost, for the services of a test),
 `NODE_USE_ENV_PROXY` (Node's own `fetch` reads no proxy without it), `DISABLE_TELEMETRY` and
 `DISABLE_ERROR_REPORTING` (no claude telemetry out of the box;
@@ -58,7 +58,7 @@ pods of `tenbox` reach it. A box still has DNS and a direct way out; #90 closes 
 only the hosts the log shows.
 
 Squid sends the CONNECT of four credential hosts, `github.com`, `api.github.com`, `api.linear.app`
-and `api.clickup.com`, to the injector (a sidecar in Squid's pod, `install/egress/proxy.yaml`; code
+and `api.clickup.com`, to the injector (a sidecar in Squid's pod, `apps/egress/proxy.yaml`; code
 in enojen/tenport, `crates/injector`) on `127.0.0.1:3129` and never straight out, so without the injector these hosts fail. The injector ends the box's TLS
 with a leaf of its own CA and writes the run's real token in place of the run placeholder
 (`tbxph_...`) in `Authorization`; it asks Tenport for that token (`POST /run-credentials`
@@ -73,7 +73,7 @@ first request after it is back). The pod reaches port 8080 of Tenport for the lo
 
 ### Resource classes
 
-`task/classes.yaml` names three classes; the agent picks one per Job (tenbox: `start` and
+`run/classes.yaml` names three classes; the agent picks one per Job (tenbox: `start` and
 `close` take `plan`, `build` takes `machine.class` of the project's `tenbox.yaml`, default
 `build`), and the pod carries it as the label `class`:
 
@@ -104,12 +104,12 @@ The box logs that peak as its last line, `tenbox-boot: memory peak <MiB> MiB, cp
 `heavy` was 5Gi for a project's 4 GB test sweep; with its database moved to a Postgres service
 (below), that project's whole check chain peaks at about 2.3 GB, so `heavy` is 3Gi.
 
-`install/cluster/limitrange.yaml` gives a container that names no resources, such as a pod made by
+`clusters/tenyard/cluster/limitrange.yaml` gives a container that names no resources, such as a pod made by
 hand, the `plan` class, without a CPU limit too.
 
-### A check run: `task/check-run.yaml`
+### A check run: `run/check-run.yaml`
 
-A check run is one Job of the box image for one pushed sha: `task/check-run.sh` (the ConfigMap
+A check run is one Job of the box image for one pushed sha: `run/check-run.sh` (the ConfigMap
 `check-run-script` of namespace `tenbox`) clones the repository at the sha through the egress
 proxy with the run placeholder, runs the `setup` and each check of the full tier, builds the
 Dockerfile of the clone's root with `buildctl` and pushes
@@ -126,7 +126,7 @@ run placeholder. `tools/check-check-run.sh` runs the script against stubs.
 
 A project whose tests need a database gets it as a service: a sidecar container in the pod of
 its Job, reached on `127.0.0.1`. A pod has no docker, but it can hold more containers. Each file
-in `task/services/` is one service, written as a strategic merge patch of the Job: the sidecar,
+in `run/services/` is one service, written as a strategic merge patch of the Job: the sidecar,
 its volumes and the env of the `box` container. The agent picks the services per Job (tenbox:
 `machine.services` of the project's `tenbox.yaml`, on `build` only) and adds each file as
 `kubectl patch --type strategic` does: an entry replaces the one of its name.
@@ -144,7 +144,7 @@ The Job reads four Secrets and one ConfigMap in the namespace. The first Secret 
 server that of the others,
 Tenport writes the login of the run's agent, which the login sync sends, and the agent writes the project Secret before each Job
 (tenbox: `tenbox machine run`). The ConfigMap `injector-ca` (`ca.crt`) is the injector's CA,
-from `install/egress/injector-ca.crt`:
+from `apps/egress/injector-ca.crt`:
 
 | Secret | Key | What |
 |---|---|---|
@@ -162,7 +162,7 @@ To see which of them uses the CPU and the RAM, every box pod has a second native
 `processes`: procs, a small Rust program in enojen/tenport, `crates/procs` (one static binary on
 scratch, image `ghcr.io/enojen/tenport-procs`), on port 9256. The pod
 shares one process namespace (`shareProcessNamespace`), so the sidecar sees the box's processes.
-VictoriaMetrics scrapes it every 10 s (`install/README.md`, "Metrics").
+VictoriaMetrics scrapes it every 10 s (`docs/operations.md`, "Metrics").
 
 It reads `/proc` every 100 ms and counts each process's own CPU (utime + stime) and the growth of
 its cutime + cstime: the kernel adds a child's whole CPU to its parent when the parent reaps it,
@@ -193,7 +193,7 @@ and one that matches none stays in its parent's group:
 | `install` | sticky | `bun`, `npm`, `pnpm`, `yarn` `install`, `ci`, `i`, `add` |
 | `git` | sticky | git and its helpers |
 | `procs` | open | procs itself, in its own sidecar |
-| `service` | sticky | the sidecars of `task/services/` |
+| `service` | sticky | the sidecars of `run/services/` |
 | `other` | open | boot.sh, sudo, its poll of the sessions, the pause process |
 
 The series are `tenyard_procs_cpu_seconds_total`, `tenyard_procs_anon_bytes`,
@@ -269,7 +269,7 @@ kustomize, kubeconform, kube-linter, shellcheck, sops, tofu and flux. It also po
 | `check-manifests.sh` | builds the four Flux layers and Flux itself, validates every object against the API of the cluster's version (kubeconform, strict) and lints it (kube-linter); an object that breaks a check on purpose says why in an `ignore-check.kube-linter.io/<check>` annotation |
 | `check-scripts.sh` | shellcheck on every script and git hook |
 | `check-secrets.sh` | fails on a file in `secrets/` that sops did not encrypt and on a Secret with values in a layer; `--staged` is the pre-commit hook |
-| `check-infra.sh` | `tofu fmt` and `validate` of `infra/`, with no token and no state |
+| `check-hetzner.sh` | `tofu fmt` and `validate` of `hetzner/`, with no token and no state |
 | `apply-secrets.sh --diff` | what the Secrets in git would change on the cluster, values hidden |
 | `check-backup.sh [<day>]` | downloads a day's backups and checks that they open, decrypted in RAM in a container with no network |
 | `restore-server.sh <day>` | puts the server's database of a backup on the cluster of `KUBECONFIG` |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the tools of the checks, the Secrets, infra/ and Flux into .tools/bin, each one pinned by version and sha256. A second run
+# Downloads the tools of the checks, the Secrets, hetzner/ and Flux into .tools/bin, each one pinned by version and sha256. A second run
 # keeps a tool that is already there at its version. Linux and macOS, amd64 and arm64. It also
 # points git at the hooks in .githooks/.
 #

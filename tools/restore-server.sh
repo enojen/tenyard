@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the tenbox server's database of one day's backup (install/README.md, "Backups") on the
+# Puts the tenbox server's database of one day's backup (docs/operations.md, "Backups") on the
 # server's volume of the cluster of KUBECONFIG, in place of the one there. It stops the server,
 # writes the file with a helper pod on the volume, and starts the server again. The backup is
 # decrypted in a container with no network and goes to the pod through a pipe, never to a disk
@@ -13,7 +13,7 @@ bin="$root/.tools/bin"
 export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/tenyard/age.key}"
 day="$1"
 ns=tenbox-server
-# The image and the bucket of install/backup/backup.yaml.
+# The image and the bucket of apps/backup/backup.yaml.
 image=alpine:3.22@sha256:bfe7ceb9f09ec0566c48fb93356e45a47a00be5a1dd14fa5b909e7709c66b034
 bucket=https://hel1.your-objectstorage.com/tenyard-backups
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the box image of box/: buildctl comes from the image of buildkitd (same tag and digest as
-# install/buildkit), the workflow never pushes :latest nor pushes on a PR, then builds the image
+# apps/buildkit), the workflow never pushes :latest nor pushes on a PR, then builds the image
 # and runs it: the user tenbox, no gh, no sudo, no boot script, and the commands the Jobs use.
 # Needs docker and TENBOX_REF (the full sha of the Tenbox commit in the image); BOX_IMAGE names the
 # built image (default box-check).
@@ -17,7 +17,7 @@ fail() {
   failed=1
 }
 
-buildkit_image="$(sed -n 's/^ *image: \(moby\/buildkit:.*\)$/\1/p' "$root/install/buildkit/buildkit.yaml")"
+buildkit_image="$(sed -n 's/^ *image: \(moby\/buildkit:.*\)$/\1/p' "$root/apps/buildkit/buildkit.yaml")"
 [ -n "$buildkit_image" ] || { echo "buildkit.yaml: no image of the daemon" >&2; exit 1; }
 grep -qx "FROM $buildkit_image AS buildkit" "$dockerfile" || fail "box/Dockerfile does not take buildctl from $buildkit_image, the image of buildkitd"
 grep -qE '^FROM ubuntu:24.04@sha256:[0-9a-f]{64}$' "$dockerfile" || fail "box/Dockerfile does not pin the base image by tag and digest"

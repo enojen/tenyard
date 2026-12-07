@@ -25,7 +25,7 @@ umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 kubectl -n registry get secret node -o jsonpath='{.data.password}' | base64 -d > "$tmp/registry-password"
-sed -e "s|__REGISTRY_NODE_PASSWORD__|$(cat "$tmp/registry-password")|" -e 's/^/      /' "$dir/../registry/registries.yaml" > "$tmp/registries.yaml"
+sed -e "s|__REGISTRY_NODE_PASSWORD__|$(cat "$tmp/registry-password")|" -e 's/^/      /' "$dir/../../apps/registry/registries.yaml" > "$tmp/registries.yaml"
 sed -e "s|__SERVER_IP__|$server_ip|" -e "s|__TOKEN__|$token|" \
   -e "/__REGISTRIES_YAML__/{r $tmp/registries.yaml" -e 'd;}' "$dir/worker-cloud-init.yaml" > "$tmp/cloud-init.yaml"
 jq -n --rawfile init "$tmp/cloud-init.yaml" \
