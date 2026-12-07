@@ -1,0 +1,35 @@
+name: box
+on:
+  pull_request:
+    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, install/buildkit/buildkit.yaml]
+  push:
+    branches: [main]
+    paths: [box/**, tools/check-box.sh, .github/workflows/box.yml, install/buildkit/buildkit.yaml]
+concurrency:
+  group: box-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/enojen/tenbox-box
+      TENBOX_REF: af9549113fdb2a3be1b0e2b792d49814f603f865
+      BOX_IMAGE: ghcr.io/enojen/tenbox-box:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check
+        run: tools/check-box.sh
+      - name: Size
+        run: docker image inspect "$BOX_IMAGE" --format 'image size {{.Size}} bytes' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Push
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$BOX_IMAGE"
