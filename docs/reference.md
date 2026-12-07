@@ -17,7 +17,7 @@ cluster API; the bucket key stays with the agent. The archives live in the bucke
 after its last upload (S3 `PUT /tenbox-enojen?lifecycle`, `Filter: Prefix tasks/`,
 `Expiration: Days 30`), so a task that is never closed leaves nothing behind for long. The agent's
 computer needs `TENBOX_BUCKET=https://hel1.your-objectstorage.com/tenbox-enojen`,
-`TENBOX_BUCKET_REGION=hel1`, and the keys of `tenbox-server/backup-bucket` as `TENBOX_BUCKET_KEY`
+`TENBOX_BUCKET_REGION=hel1`, and the keys of `backup/backup-bucket` as `TENBOX_BUCKET_KEY`
 and `TENBOX_BUCKET_SECRET`. Tenbox does it with
 `tenbox machine run` (tenbox `docs/reference.md`, "Machines"):
 
@@ -272,6 +272,5 @@ kustomize, kubeconform, kube-linter, shellcheck, sops, tofu and flux. It also po
 | `check-hetzner.sh` | `tofu fmt` and `validate` of `hetzner/`, with no token and no state |
 | `apply-secrets.sh --diff` | what the Secrets in git would change on the cluster, values hidden |
 | `check-backup.sh [<day>]` | downloads a day's backups and checks that they open, decrypted in RAM in a container with no network |
-| `restore-server.sh <day>` | puts the server's database of a backup on the cluster of `KUBECONFIG` |
 
 The first four are the checks of `tenbox.yaml` and of CI on every PR.
