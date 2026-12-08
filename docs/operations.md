@@ -516,7 +516,7 @@ Once, for the webhooks, in this order:
    ```
 
    Then, in Permissions & events, Subscribe to events: Pull request, Check run, Check suite,
-   Status and Push. No new permission. The content type is `application/json`; an App sends no
+   Status, Push and Issues (a closed issue closes its task). No new permission. The content type is `application/json`; an App sends no
    other.
 4. Check: Advanced, Recent Deliveries shows the `ping` answered with 204, and
    `curl -s -o /dev/null -w '%{http_code}\n' https://tenport-webhook.<tailnet>.ts.net/me` prints
