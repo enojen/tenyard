@@ -23,7 +23,8 @@ RUN curl -fsSL -o /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download
   && echo "${BUN_SHA256}  /tmp/bun.zip" | sha256sum -c - \
   && unzip -q /tmp/bun.zip -d /tmp/bun \
   && install -m 755 /tmp/bun/bun-linux-x64/bun /usr/local/bin/bun \
-  && rm -rf /tmp/bun /tmp/bun.zip && bun --version
+  && ln -s bun /usr/local/bin/bunx \
+  && rm -rf /tmp/bun /tmp/bun.zip && bun --version && bunx --version
 
 RUN mkdir -p /opt/claude && HOME=/opt/claude bash -c "curl -fsSL https://claude.ai/install.sh | bash -s '${CLAUDE_VERSION}'" \
   && chmod -R a+rX /opt/claude && ln -s /opt/claude/.local/bin/claude /usr/local/bin/claude \
