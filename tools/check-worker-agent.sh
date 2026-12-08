@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 stubs="$tmp/stubs"
 mkdir -p "$stubs"
-for name in git claude sleep; do
+for name in git claude sleep tenbox; do
   cat > "$stubs/$name" << 'EOF2'
 #!/usr/bin/env bash
 CASE_DIR="${HOME%/home}"
@@ -33,6 +33,10 @@ case "$(basename "$0") $*" in
     else
       echo '[{"id":"old","pid":1,"status":"idle"}]'
     fi
+    ;;
+  "tenbox next "*)
+    pwd > "$CASE_DIR/next-dir"
+    [ -z "${STUB_NEXT_FAILS:-}" ] || { echo '{"ok":false,"code":"machine-busy"}'; exit 1; }
     ;;
   "sleep "*)
     [ -n "${STUB_DRAIN:-}" ] || exit 0
@@ -130,6 +134,22 @@ run_case outbox-stays TENBOX_ENV='{"COMMAND_EXIT":"3","WRITE_OUTBOX":"1"}'
 [ "$status" = 3 ] || fail "exit $status, want the command's 3"
 grep -q "outbox still holds 1 event(s) after .* s: e1.json" "$CASE_DIR/log" || fail "no limit log line: $(tail -3 "$CASE_DIR/log")"
 [ ! -e "$CASE_DIR/home/.claude/.credentials.json" ] || fail "the claude login stays after the limit"
+
+run_case next-runs-last STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1
+[ "$(called '^tenbox next TEN-1$')" = 1 ] || fail "tenbox next did not run once: $(cat "$CASE_DIR/calls")"
+[ "$(cat "$CASE_DIR/next-dir")" = "$CASE_DIR/home/wt/demo/main" ] || fail "tenbox next did not run in the clone"
+[ "$(grep -n '^tenbox next' "$CASE_DIR/calls" | cut -d: -f1)" -gt "$(grep -n '^claude agents' "$CASE_DIR/calls" | tail -1 | cut -d: -f1)" ] || fail "tenbox next ran before the session wait"
+
+run_case next-after-outbox TENBOX_ENV='{"COMMAND_EXIT":"0","WRITE_OUTBOX":"1"}' STUB_DRAIN=1
+[ "$(called '^tenbox next TEN-1$')" = 1 ] || fail "tenbox next did not run once after the outbox"
+[ "$(grep -n '^sleep' "$CASE_DIR/calls" | tail -1 | cut -d: -f1)" -lt "$(grep -n '^tenbox next' "$CASE_DIR/calls" | cut -d: -f1)" ] || fail "tenbox next ran before the outbox wait"
+
+run_case next-fails TENBOX_ENV='{"COMMAND_EXIT":"0","WRITE_OUTBOX":""}' STUB_NEXT_FAILS=1
+[ "$status" = 0 ] || fail "a failing tenbox next changed the exit code to $status"
+grep -q "machine-busy" "$CASE_DIR/log" || fail "the answer of tenbox next is not in the log"
+
+run_case next-fails-command-exit TENBOX_ENV='{"COMMAND_EXIT":"7","WRITE_OUTBOX":""}' STUB_NEXT_FAILS=1
+[ "$status" = 7 ] || fail "exit $status, want the command's 7"
 
 run_case twice
 first="$(cat "$CASE_DIR/command-dir")"

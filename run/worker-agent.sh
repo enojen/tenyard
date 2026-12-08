@@ -121,6 +121,10 @@ wait_for_empty_outbox() {
   done
 }
 
+start_next_run() {
+  clean_env bash -c "cd '$main_dir' && tenbox next '$TENBOX_TASK'" < /dev/null || log "tenbox next failed"
+}
+
 # shellcheck disable=SC2329
 remove_logins() {
   rm -f "$claude_home/.credentials.json" "$HOME/.gitconfig"
@@ -147,4 +151,5 @@ command_status=$?
 log "command ended with exit code $command_status"
 wait_for_sessions
 wait_for_empty_outbox
+start_next_run
 exit "$command_status"
