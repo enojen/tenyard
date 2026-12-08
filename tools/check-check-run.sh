@@ -134,9 +134,9 @@ expect_event true "all 2 check(s) pass"
 
 run_case red-setup TENBOX_SETUP='exit 7'
 expect_event false "setup failed with exit 7"
+[ ! -e "$CASE_DIR/order" ] || fail "a check ran after a failed setup"
 run_case red-setup-output TENBOX_SETUP='echo "install broke" >&2; exit 7'
 [[ "$(event '.[0].output')" == *"install broke"* ]] || fail "setup output is '$(event '.[0].output')'"
-[ ! -e "$CASE_DIR/order" ] || fail "a check ran after a failed setup"
 
 CASE_DIR="$tmp/red-build"
 mkdir -p "$CASE_DIR"
