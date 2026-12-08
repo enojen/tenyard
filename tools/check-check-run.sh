@@ -11,12 +11,13 @@ for name in git buildctl tenbox sleep; do
   cat > "$stubs/$name" << 'EOF'
 #!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CASE_DIR/calls"
+[ "$(basename "$0")" != tenbox ] || echo "$PWD" >> "$CASE_DIR/tenbox-directories"
 failures="$CASE_DIR/clone-failures"
 case "$(basename "$0") $*" in
   "git "*" fetch "*)
-    [ -s "$failures" ] || exit 0
+    [ -s "$failures" ] || { touch "$HOME/repo/tenbox.yaml"; exit 0; }
     remaining="$(cat "$failures")"
-    [ "$remaining" -gt 0 ] || exit 0
+    [ "$remaining" -gt 0 ] || { touch "$HOME/repo/tenbox.yaml"; exit 0; }
     echo $((remaining - 1)) > "$failures"
     exit 128
     ;;
@@ -42,6 +43,12 @@ fail() {
 event() { jq -r "$1" "$CASE_DIR/event.json"; }
 called() { grep -c -- "$1" "$CASE_DIR/calls" || true; }
 
+expect_event_without_next() {
+  local ok="$1" summary="$2"
+  [ "$(event '.[0].ok')" = "$ok" ] || fail "ok is $(event '.[0].ok'), want $ok"
+  [[ "$(event '.[0].summary')" == *"$summary"* ]] || fail "summary is '$(event '.[0].summary')', want '$summary'"
+}
+
 expect_event() {
   local ok="$1" summary="$2"
   [ "$(event '.[0].type')" = check.finished ] || fail "type is $(event '.[0].type')"
@@ -49,6 +56,7 @@ expect_event() {
   [[ "$(event '.[0].summary')" == *"$summary"* ]] || fail "summary is '$(event '.[0].summary')', want '$summary'"
   [ "$(event '[.[0].project, .[0].task, .[0].sha, .[0].tier] | join(" ")')" = "p1 TEN-1 abc123 full" ] || fail "fields are wrong: $(event '.[0]')"
   [ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run once"
+  [ "$(cat "$CASE_DIR/tenbox-directories")" = "$CASE_DIR/home/repo" ] || fail "tenbox next ran in $(cat "$CASE_DIR/tenbox-directories"), want the clone"
 }
 
 # shellcheck disable=SC2016
@@ -91,7 +99,9 @@ CASE_DIR="$tmp/clone-never-works"
 mkdir -p "$CASE_DIR"
 echo 100 > "$CASE_DIR/clone-failures"
 run_case clone-never-works
-expect_event false "clone of https://github.com/owner/demo.git at abc123 failed"
+expect_event_without_next false "clone of https://github.com/owner/demo.git at abc123 failed"
+[ "$(called 'tenbox next')" = 0 ] || fail "tenbox next ran without a clone"
+grep -q "tenbox next cannot run: no clone with tenbox.yaml" "$CASE_DIR/log" || fail "the log does not say that tenbox next cannot run"
 [ "$(called 'sleep')" -ge 5 ] || fail "the clone did not retry"
 [ ! -e "$CASE_DIR/order" ] || fail "setup ran without a clone"
 

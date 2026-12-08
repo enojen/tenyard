@@ -19,10 +19,18 @@ send_event() {
       -H "Authorization: Bearer $TENPORT_TOKEN" -H 'Content-Type: application/json' --data-binary @-
 }
 
+start_next_run() {
+  if [ ! -f "$repo_dir/tenbox.yaml" ]; then
+    echo "tenbox next cannot run: no clone with tenbox.yaml in $repo_dir"
+    return 0
+  fi
+  (cd "$repo_dir" && tenbox next "$TENBOX_TASK")
+}
+
 finish() {
   echo "check run: ok=$1 $2"
   send_event "$1" "$2" || exit 1
-  tenbox next "$TENBOX_TASK"
+  start_next_run
   exit 0
 }
 
