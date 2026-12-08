@@ -74,7 +74,7 @@ spec:
       securityContext: { runAsUser: 65534, runAsGroup: 65534, runAsNonRoot: true, fsGroup: 65534 }
       containers:
         - name: tenport
-          image: ghcr.io/enojen/tenport-server:58ec4058443979c756bbcd330209cfd8958da02c@sha256:1dc81538cbcc64d7ecec269f3cdfeaa2f70f8f7e595d2a945503019e4ec7b631
+          image: ghcr.io/enojen/tenport-server:c2f62dcbd2384abcf08533dfe333f31de97a545d@sha256:492c44233fbbd9b3cbea7b53624648ef25cd7d564862111c22e066d704531dd7
           ports: [{ containerPort: 8080, name: http }]
           env:
             - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:e92cb5b80ca452a1110d6d769c0b4f97408f90c0@sha256:7fe24750be221ab5673e5a81c49ae5f89b4e11632dd17bd526b7276a6ee0b70f }
