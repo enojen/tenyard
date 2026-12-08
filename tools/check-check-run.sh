@@ -19,9 +19,10 @@ case "$(basename "$0") $*" in
     remaining="$(cat "$failures")"
     [ "$remaining" -gt 0 ] || { touch "$HOME/repo/tenbox.yaml"; exit 0; }
     echo $((remaining - 1)) > "$failures"
+    echo "fatal: unable to access the repository" >&2
     exit 128
     ;;
-  "buildctl "*" build "*) [ ! -e "$CASE_DIR/build-fails" ] || exit 1 ;;
+  "buildctl "*" build "*) [ ! -e "$CASE_DIR/build-fails" ] || { echo "build log: no such file"; exit 1; } ;;
 esac
 EOF
   chmod +x "$stubs/$name"
@@ -79,6 +80,7 @@ run_case() {
 
 run_case green
 expect_event true "all 2 check(s) pass"
+[ "$(event '.[0] | has("output")')" = false ] || fail "a green run sends output"
 [[ "$(event '.[0].summary')" == *"registry.registry.svc.cluster.local:5000/demo:abc123"* ]] || fail "summary has no image"
 [ "$(tr '\n' ' ' < "$CASE_DIR/order")" = "setup unit lint " ] || fail "order is $(tr '\n' ' ' < "$CASE_DIR/order")"
 grep -q "buildctl --addr tcp://buildkitd.buildkit.svc.cluster.local:1234" "$CASE_DIR/calls" || fail "buildctl has no daemon address"
@@ -94,12 +96,30 @@ run_case red-check TENBOX_CHECKS=$'unit=exit 3\nlint=echo lint >> "$CASE_DIR/ord
 expect_event false "unit failed"
 [ "$(tr '\n' ' ' < "$CASE_DIR/order")" = "setup lint " ] || fail "lint did not run after a red unit: $(cat "$CASE_DIR/order")"
 [ "$(called 'buildctl.* build ')" = 0 ] || fail "an image was built after a red check"
+run_case red-check-output TENBOX_CHECKS=$'unit=seq 1 300; echo "assertion failed: want 1" >&2; exit 3\nlint=echo lint ok'
+expect_event false "unit failed"
+output="$(event '.[0].output')"
+[[ "$output" == "check unit: exit 3"* ]] || fail "output does not start with the exit line: ${output:0:60}"
+[[ "$output" == *"assertion failed: want 1"* ]] || fail "output has no stderr of the check"
+[ "$(grep -c '^[0-9]*$' <<< "$output")" = 199 ] || fail "output does not hold the last 200 lines"
+[[ "$output" != *"lint ok"* ]] || fail "output has a green check"
+grep -q "assertion failed: want 1" "$CASE_DIR/log" || fail "the pod log lost the output of the check"
+
+run_case red-two-checks TENBOX_CHECKS=$'unit=echo unit broke; exit 3\nlint=echo lint broke; exit 4'
+output="$(event '.[0].output')"
+[[ "$output" == *"check unit: exit 3"*"unit broke"*"check lint: exit 4"*"lint broke"* ]] || fail "output lacks a failed check: $output"
+
+run_case red-check-huge TENBOX_CHECKS=$'unit=head -c 100000 /dev/zero | tr "\\0" "x" | fold -w 100; echo END; exit 1'
+output="$(event '.[0].output')"
+[ "${#output}" -le 32768 ] || fail "output has ${#output} bytes, want at most 32768"
+[[ "$output" == *END* ]] || fail "output lost its end"
 
 CASE_DIR="$tmp/clone-never-works"
 mkdir -p "$CASE_DIR"
 echo 100 > "$CASE_DIR/clone-failures"
 run_case clone-never-works
 expect_event_without_next false "clone of https://github.com/owner/demo.git at abc123 failed"
+[[ "$(event '.[0].output')" == *"fatal: unable to access the repository"* ]] || fail "clone output is '$(event '.[0].output')'"
 [ "$(called 'tenbox next')" = 0 ] || fail "tenbox next ran without a clone"
 grep -q "tenbox next cannot run: no clone with tenbox.yaml" "$CASE_DIR/log" || fail "the log does not say that tenbox next cannot run"
 [ "$(called 'sleep')" -ge 5 ] || fail "the clone did not retry"
@@ -115,12 +135,15 @@ expect_event true "all 2 check(s) pass"
 run_case red-setup TENBOX_SETUP='exit 7'
 expect_event false "setup failed with exit 7"
 [ ! -e "$CASE_DIR/order" ] || fail "a check ran after a failed setup"
+run_case red-setup-output TENBOX_SETUP='echo "install broke" >&2; exit 7'
+[[ "$(event '.[0].output')" == *"install broke"* ]] || fail "setup output is '$(event '.[0].output')'"
 
 CASE_DIR="$tmp/red-build"
 mkdir -p "$CASE_DIR"
 : > "$CASE_DIR/build-fails"
 run_case red-build
 expect_event false "image build failed"
+[[ "$(event '.[0].output')" == *"build log: no such file"* ]] || fail "build output is '$(event '.[0].output')'"
 
 run_case no-image TENBOX_BUILD_IMAGE=no
 expect_event true "all 2 check(s) pass"
