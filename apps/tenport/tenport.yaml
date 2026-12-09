@@ -77,7 +77,7 @@ spec:
           image: ghcr.io/enojen/tenport-server:ef7a10f4a31aa00e5e9efdec97635568fe48200f@sha256:969f419d9d207d6ee73e84d5fc9004976ff85c55ef42fd4fb30ddbd56450becd
           ports: [{ containerPort: 8080, name: http }]
           env:
-            - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:068dfe0874fd3dec5bc432eab6b49a49aabd3644@sha256:b3aa8480e83bb97fd2c9fe3e8df189087824b653baf4629b3265b6500c121b3b }
+            - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:77f150771c34d7f819c3001320db9a07b88a81f7@sha256:b5ffcca11b0141f6cf471fa497df62bde0ba5a751dc6270f551c37106a0db965 }
             - { name: TENPORT_DATABASE, value: /data/tenport.db }
             - { name: SQLITE_TMPDIR, value: /tmp }
             - { name: TENPORT_TASK_ARCHIVE_BUCKET, value: "https://hel1.your-objectstorage.com/tenbox-enojen" }
