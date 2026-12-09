@@ -23,11 +23,21 @@ send_event() {
       -H "Authorization: Bearer $TENPORT_TOKEN" -H 'Content-Type: application/json' --data-binary @-
 }
 
+set_git_identity() {
+  if [ -z "${TENBOX_GIT_NAME:-}" ] || [ -z "${TENBOX_GIT_EMAIL:-}" ]; then
+    echo "tenbox next has no git identity: the request has no author"
+    return 0
+  fi
+  git config --global user.name "$TENBOX_GIT_NAME"
+  git config --global user.email "$TENBOX_GIT_EMAIL"
+}
+
 start_next_run() {
   if [ ! -f "$repo_dir/tenbox.yaml" ]; then
     echo "tenbox next cannot run: no clone with tenbox.yaml in $repo_dir"
     return 0
   fi
+  set_git_identity
   (cd "$repo_dir" && tenbox next "$TENBOX_TASK")
 }
 

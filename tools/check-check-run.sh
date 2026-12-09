@@ -149,6 +149,26 @@ run_case no-image TENBOX_BUILD_IMAGE=no
 expect_event true "all 2 check(s) pass"
 [ "$(called 'buildctl')" = 0 ] || fail "buildctl ran for a run that wants no image"
 
+run_case with-git-identity TENBOX_GIT_NAME="Ada Lovelace" TENBOX_GIT_EMAIL=ada@example.test
+expect_event true "all 2 check(s) pass"
+line_of() { grep -n -- "$1" "$CASE_DIR/calls" | head -1 | cut -d: -f1 || true; }
+name_line="$(line_of 'git config --global user.name Ada Lovelace')"
+email_line="$(line_of 'git config --global user.email ada@example.test')"
+next_line="$(line_of 'tenbox next TEN-1')"
+[ -n "$name_line" ] || fail "the git name is not set"
+[ -n "$email_line" ] || fail "the git email is not set"
+[ "${name_line:-999}" -lt "$next_line" ] || fail "the git name is not set before tenbox next"
+[ "${email_line:-999}" -lt "$next_line" ] || fail "the git email is not set before tenbox next"
+
+run_case without-git-identity
+expect_event true "all 2 check(s) pass"
+[ "$(called 'git config --global user')" = 0 ] || fail "a git identity was set without values"
+grep -q "tenbox next has no git identity" "$CASE_DIR/log" || fail "the log does not say that tenbox next has no git identity"
+
+run_case with-git-name-only TENBOX_GIT_NAME="Ada Lovelace"
+[ "$(called 'git config --global user')" = 0 ] || fail "a git identity was set from the name alone"
+grep -q "tenbox next has no git identity" "$CASE_DIR/log" || fail "the log does not say that tenbox next has no git identity for a name alone"
+
 run_case twice-first
 first="$(event '.[0] | del(.id, .at)')"
 run_case twice-first
@@ -157,6 +177,8 @@ run_case twice-first
 template="$(cd "$(dirname "$0")/.." && pwd)/run/check-run.yaml"
 policy="$(cd "$(dirname "$0")/.." && pwd)/clusters/tenyard/cluster/networkpolicy.yaml"
 grep -q 'runAsUser: 1000$' "$template" || fail "the check run does not run as uid 1000, the user tenbox of the box image"
+grep -q 'name: TENBOX_GIT_NAME, value: "__GIT_NAME__"' "$template" || fail "the check run has no TENBOX_GIT_NAME from __GIT_NAME__"
+grep -q 'name: TENBOX_GIT_EMAIL, value: "__GIT_EMAIL__"' "$template" || fail "the check run has no TENBOX_GIT_EMAIL from __GIT_EMAIL__"
 grep -q 'fsGroup: 1000,' "$template" || fail "the home of the check run is not given to gid 1000"
 grep -q 'metadata.name: tenport }' "$policy" || fail "box-egress does not let a box reach Tenport"
 grep -q 'port: 8080 }' "$policy" || fail "box-egress does not open port 8080 of Tenport"

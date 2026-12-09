@@ -58,6 +58,8 @@ spec:
               value: |-
                 __CHECKS__
             - { name: TENBOX_BUILD_IMAGE, value: "__BUILD_IMAGE__" }
+            - { name: TENBOX_GIT_NAME, value: "__GIT_NAME__" }
+            - { name: TENBOX_GIT_EMAIL, value: "__GIT_EMAIL__" }
             - name: GITHUB_TOKEN
               valueFrom: { secretKeyRef: { name: check-run-__NAME__-__RUN__-placeholder, key: placeholder } }
             - { name: TENBOX_INJECTOR_CA, value: /etc/tenyard/injector/ca.crt }
