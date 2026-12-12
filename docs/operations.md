@@ -185,7 +185,7 @@ All commands run on the server as root, except where noted.
    into `~/.local/bin`.
 
 8. From your computer: the namespace and a LimitRange that gives a container without resources
-   the `plan` class (`run/classes.yaml`), then the CSI driver v2.24.0:
+   a default of 250m CPU and 1536Mi RAM (`clusters/tenyard/cluster/limitrange.yaml`), then the CSI driver v2.24.0:
 
    ```
    export KUBECONFIG=~/.kube/tenyard.yaml
@@ -474,7 +474,7 @@ namespace `tenport` on the server, next to the control plane (`apps/tenport/`):
 - It runs as user 65534 with a read-only root file system. Its Role in namespace `tenbox`
   starts the Jobs and writes their Secrets.
 - It does not start without its keys, each a Secret of `secrets/tenport/` mounted as a file:
-  the task archive bucket (`task-archive-bucket`), the key of the run placeholders and the
+  the key of the run placeholders and the
   injector token (`run-credentials`), and the GitHub App key (`github-app`). `docs/tokens.md` says what each can do.
 - GitHub sends the App's webhooks to `https://tenport-webhook.<tailnet>.ts.net/github/webhook`:
   a second Tailscale node `tenport-webhook` (`apps/tenport/tailnet.yaml`) with Tailscale
