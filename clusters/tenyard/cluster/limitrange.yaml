@@ -1,5 +1,5 @@
 # A container of namespace tenbox that names no resources, such as a pod made by hand on a task
-# volume, gets the plan class of run/classes.yaml.
+# volume, gets 250m CPU and 1536Mi RAM.
 apiVersion: v1
 kind: LimitRange
 metadata:

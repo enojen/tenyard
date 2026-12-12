@@ -23,7 +23,6 @@ for layer in clusters/tenyard/cluster clusters/tenyard/infrastructure clusters/t
   echo ---
 done > "$tmp/cluster.yaml"
 "$bin/kustomize" build clusters/tenyard > "$tmp/flux.yaml"
-# The services of a task are strategic merge patches of the Job, not objects of their own.
 templates=(run/job.yaml run/check-run.yaml)
 
 "$bin/kubeconform" -kubernetes-version "$kubernetes_version" -strict -summary \
