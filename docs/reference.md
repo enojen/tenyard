@@ -73,13 +73,11 @@ first request after it is back). The pod reaches port 8080 of Tenport for the lo
 
 ### Resource classes
 
-`run/classes.yaml` names three classes; the agent picks one per Job (tenbox: `start` and
-`close` take `plan`, `build` takes `machine.class` of the project's `tenbox.yaml`, default
-`build`), and the pod carries it as the label `class`:
+`run/classes.yaml` names two classes; the agent picks one per Job (tenbox: `machine.class` of the
+project's `tenbox.yaml`, default `build`), and the pod carries it as the label `class`:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
-| `plan` | 250m | 1536Mi | a plan, a close, a short command |
 | `build` | 500m | 2Gi | a build of a project with a light test sweep |
 | `heavy` | 500m | 3Gi | a build whose check chain holds up to about 2.5 GB |
 
@@ -101,11 +99,8 @@ The box logs that peak as its last line, `tenbox-boot: memory peak <MiB> MiB, cp
 | `approve` and `build` (one round, five checks) | 1290 MiB | 1114 s | 15 min |
 | `pr`, `close`, a read of the task files | 87–164 MiB | 1–3 s | 1–1.5 min |
 
-`heavy` was 5Gi for a project's 4 GB test sweep; with its database moved to a Postgres service
-(below), that project's whole check chain peaks at about 2.3 GB, so `heavy` is 3Gi.
-
 `clusters/tenyard/cluster/limitrange.yaml` gives a container that names no resources, such as a pod made by
-hand, the `plan` class, without a CPU limit too.
+hand, 250m CPU and 1536Mi RAM, without a CPU limit too.
 
 ### A check run: `run/check-run.yaml`
 
@@ -117,27 +112,9 @@ Dockerfile of the clone's root with `buildctl` and pushes
 `check.finished` to Tenport and runs `tenbox next`. A failed clone, setup, check or build is a red
 `check.finished` with the reason in `summary`; the Job still ends green. Tenport fills the
 `__X__` fields (`__SHA__`, `__SETUP__`, `__CHECKS__` with one `name=command` per line,
-`__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`) and adds the database sidecar of the
-full tier as a service patch. The pod reads the run token from the Secret
+`__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`). The pod reads the run token from the Secret
 `task-<name>-<run>-token`, key `token` (Tenport writes it, Part F), and `GITHUB_TOKEN` from the
 run placeholder. `tools/check-check-run.sh` runs the script against stubs.
-
-### Services
-
-A project whose tests need a database gets it as a service: a sidecar container in the pod of
-its Job, reached on `127.0.0.1`. A pod has no docker, but it can hold more containers. Each file
-in `run/services/` is one service, written as a strategic merge patch of the Job: the sidecar,
-its volumes and the env of the `box` container. The agent picks the services per Job (tenbox:
-`machine.services` of the project's `tenbox.yaml`, on `build` only) and adds each file as
-`kubectl patch --type strategic` does: an entry replaces the one of its name.
-
-| service | what | box env |
-|---|---|---|
-| `postgres` | `pgvector/pgvector:pg16`, data in memory, no flush; RAM 512Mi request, 1Gi limit | `TEST_PG_URL` |
-
-A sidecar is a native one, an init container with `restartPolicy: Always`: the box starts only
-after its startup probe passes, and the Job ends when the box ends. Its RAM is its own, on top of
-the class of the box; data in an `emptyDir` with `medium: Memory` counts in that RAM.
 
 The Job reads four Secrets and one ConfigMap in the namespace. The first Secret is in
 `secrets/tenbox/`, applied by Flux; Tenport writes the run placeholder of its Jobs, the tenbox

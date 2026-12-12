@@ -80,10 +80,6 @@ spec:
             - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:77f150771c34d7f819c3001320db9a07b88a81f7@sha256:b5ffcca11b0141f6cf471fa497df62bde0ba5a751dc6270f551c37106a0db965 }
             - { name: TENPORT_DATABASE, value: /data/tenport.db }
             - { name: SQLITE_TMPDIR, value: /tmp }
-            - { name: TENPORT_TASK_ARCHIVE_BUCKET, value: "https://hel1.your-objectstorage.com/tenbox-enojen" }
-            - { name: TENPORT_TASK_ARCHIVE_BUCKET_REGION, value: hel1 }
-            - { name: TENPORT_TASK_ARCHIVE_BUCKET_KEY_FILE, value: /task-archive-bucket/access_key }
-            - { name: TENPORT_TASK_ARCHIVE_BUCKET_SECRET_FILE, value: /task-archive-bucket/secret_key }
             - { name: TENPORT_RUN_CREDENTIAL_KEY_FILE, value: /run-credentials/key }
             - { name: TENPORT_INJECTOR_TOKEN_FILE, value: /run-credentials/injector-token }
             - { name: TENPORT_GITHUB_APP_ID, value: "5669876" }
@@ -101,8 +97,6 @@ spec:
             - { name: data, mountPath: /data }
             - { name: tmp, mountPath: /tmp }
             - { name: run-template, mountPath: /etc/tenport/run-template, readOnly: true }
-            - { name: run-services, mountPath: /etc/tenport/run-services, readOnly: true }
-            - { name: task-archive-bucket, mountPath: /task-archive-bucket, readOnly: true }
             - { name: run-credentials, mountPath: /run-credentials, readOnly: true }
             - { name: github-app, mountPath: /github-app, readOnly: true }
             - { name: github-webhook, mountPath: /github-webhook, readOnly: true }
@@ -110,8 +104,6 @@ spec:
         - { name: data, persistentVolumeClaim: { claimName: tenport } }
         - { name: tmp, emptyDir: {} }
         - { name: run-template, configMap: { name: run-template } }
-        - { name: run-services, configMap: { name: run-services } }
-        - { name: task-archive-bucket, secret: { secretName: task-archive-bucket, defaultMode: 0440 } }
         - { name: run-credentials, secret: { secretName: run-credentials, defaultMode: 0440 } }
         - { name: github-app, secret: { secretName: github-app, defaultMode: 0440 } }
         - { name: github-webhook, secret: { secretName: github-webhook, defaultMode: 0440 } }
