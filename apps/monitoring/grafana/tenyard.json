@@ -996,7 +996,7 @@
     {
       "type": "timeseries",
       "title": "Memory reserved by boxes (% of the machine)",
-      "description": "Each box reserves the RAM of its class when it starts (plan 1.5 GiB, build 2 GiB, heavy 3 GiB), used or not. A new box goes only to a machine with that much unreserved RAM; when no machine has it, a new worker opens and costs money. Reserved far above \"Memory used\" means RAM paid for and not used.",
+      "description": "Each box reserves the RAM of its class when it starts (build 2 GiB, heavy 3 GiB), used or not. A new box goes only to a machine with that much unreserved RAM; when no machine has it, a new worker opens and costs money. Reserved far above \"Memory used\" means RAM paid for and not used.",
       "id": 20,
       "datasource": {
         "type": "prometheus",
@@ -1070,7 +1070,7 @@
     {
       "type": "table",
       "title": "Box runs",
-      "description": "One row per box run in the time range: the task, the tenbox command (start, plan, build, close ...), the project, its class (plan, build, heavy), the machine, when it started, how long it ran (in 30 s steps), the highest memory it used, as a share of its class's limit, the CPU seconds it used and its OOM kills. Click a task to see the process groups of that run.",
+      "description": "One row per box run in the time range: the task, the tenbox command (start, plan, build, close ...), the project, its class (build, heavy), the machine, when it started, how long it ran (in 30 s steps), the highest memory it used, as a share of its class's limit, the CPU seconds it used and its OOM kills. Click a task to see the process groups of that run.",
       "id": 22,
       "datasource": {
         "type": "prometheus",
