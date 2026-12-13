@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: project-runtime-__NAME__-__RUN__
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+  annotations:
+    cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    ignore-check.kube-linter.io/run-as-non-root: "The project image of the PR decides its user; its containers drop every capability."
+    ignore-check.kube-linter.io/no-read-only-root-fs: "The project and its backing services write to their own filesystem."
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 3600
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  terminationGracePeriodSeconds: 10
+  imagePullSecrets: [{ name: ghcr }]
+  containers:
+    - name: project
+      image: __IMAGE__
+      imagePullPolicy: Always
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+        seccompProfile: { type: RuntimeDefault }
+      resources:
+        requests: { cpu: __CPU__, memory: __MEMORY__, ephemeral-storage: 256Mi }
+        limits: { memory: __MEMORY__, ephemeral-storage: 4Gi }
+    - name: try-sidecar
+      image: __SIDECAR_IMAGE__
+      env:
+        - { name: TRY_PROJECT_PORT, value: "__PROJECT_PORT__" }
+        - { name: TRY_PROXY_PORT, value: "7700" }
+        - { name: TRY_SIDECAR_PORT, value: "7701" }
+      ports:
+        - { name: try-proxy, containerPort: 7700 }
+        - { name: try-sidecar, containerPort: 7701 }
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }
+        seccompProfile: { type: RuntimeDefault }
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: project-runtime-__NAME__-__RUN__
+  annotations:
+    ignore-check.kube-linter.io/dangling-service: "The selector holds the task placeholder, and the pod of the runtime is not in this check."
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+spec:
+  selector: { kind: project-runtime, task: "__TASK__" }
+  ports:
+    - { name: try-proxy, port: 7700, targetPort: try-proxy }
+    - { name: try-sidecar, port: 7701, targetPort: try-sidecar }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: project-runtime-__NAME__-__RUN__
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+spec:
+  podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__" } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { kind: try-agent, task: "__TASK__" } }
+      ports: [{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]

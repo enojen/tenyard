@@ -23,7 +23,7 @@ for layer in clusters/tenyard/cluster clusters/tenyard/infrastructure clusters/t
   echo ---
 done > "$tmp/cluster.yaml"
 "$bin/kustomize" build clusters/tenyard > "$tmp/flux.yaml"
-templates=(run/job.yaml run/check-run.yaml)
+templates=(run/job.yaml run/check-run.yaml run/project-runtime.yaml run/try-agent.yaml)
 
 "$bin/kubeconform" -kubernetes-version "$kubernetes_version" -strict -summary \
   -skip CustomResourceDefinition,TracingPolicyNamespaced "$tmp/cluster.yaml" "${templates[@]}"

@@ -19,5 +19,6 @@ checks:
     buildkit: tools/check-buildkit.sh
     check-run: tools/check-check-run.sh
     worker-agent: tools/check-worker-agent.sh
+    try: tools/check-try.sh
 
 id: dnpwi3
