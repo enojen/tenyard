@@ -169,7 +169,7 @@ run_case with-git-name-only TENBOX_GIT_NAME="Ada Lovelace"
 [ "$(called 'git config --global user')" = 0 ] || fail "a git identity was set from the name alone"
 grep -q "tenbox next has no git identity" "$CASE_DIR/log" || fail "the log does not say that tenbox next has no git identity for a name alone"
 
-run_case clone-token-unset-before-checks TENBOX_CHECKS='env > "$CASE_DIR/check-env"'
+run_case clone-token-unset-before-checks TENBOX_CHECKS="env > \"\$CASE_DIR/check-env\""
 grep -q '^TENBOX_CLONE_TOKEN=' "$CASE_DIR/check-env" && fail "a check sees TENBOX_CLONE_TOKEN"
 
 run_case twice-first
