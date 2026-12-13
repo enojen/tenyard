@@ -2,7 +2,7 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: project-runtime-__NAME__-__RUN__
-  labels: { app: tenyard, try: runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
   annotations:
     cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
     ignore-check.kube-linter.io/run-as-non-root: "The project image of the PR decides its user; its containers drop every capability."
@@ -29,11 +29,11 @@ spec:
       image: __SIDECAR_IMAGE__
       env:
         - { name: TRY_PROJECT_PORT, value: "__PROJECT_PORT__" }
-        - { name: TRY_PROXY_PORT, value: "8081" }
-        - { name: TRY_SIDECAR_PORT, value: "8082" }
+        - { name: TRY_PROXY_PORT, value: "7700" }
+        - { name: TRY_SIDECAR_PORT, value: "7701" }
       ports:
-        - { name: try-proxy, containerPort: 8081 }
-        - { name: try-sidecar, containerPort: 8082 }
+        - { name: try-proxy, containerPort: 7700 }
+        - { name: try-sidecar, containerPort: 7701 }
       securityContext:
         runAsUser: 65534
         runAsGroup: 65534
@@ -52,25 +52,25 @@ metadata:
   name: project-runtime-__NAME__-__RUN__
   annotations:
     ignore-check.kube-linter.io/dangling-service: "The selector holds the task placeholder, and the pod of the runtime is not in this check."
-  labels: { app: tenyard, try: runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
 spec:
-  selector: { app: tenyard, try: runtime, task: "__TASK__" }
+  selector: { kind: project-runtime, task: "__TASK__" }
   ports:
-    - { name: try-proxy, port: 8081, targetPort: try-proxy }
-    - { name: try-sidecar, port: 8082, targetPort: try-sidecar }
+    - { name: try-proxy, port: 7700, targetPort: try-proxy }
+    - { name: try-sidecar, port: 7701, targetPort: try-sidecar }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: project-runtime-__NAME__-__RUN__
-  labels: { app: tenyard, try: runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+  labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
 spec:
-  podSelector: { matchLabels: { app: tenyard, try: runtime, task: "__TASK__" } }
+  podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__" } }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { app: tenyard, try: agent, task: "__TASK__" } }
-      ports: [{ protocol: TCP, port: 8081 }, { protocol: TCP, port: 8082 }]
+        - podSelector: { matchLabels: { kind: try-agent, task: "__TASK__" } }
+      ports: [{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }]
   egress:
     - to:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }

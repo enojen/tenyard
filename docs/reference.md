@@ -138,25 +138,25 @@ Try runs the project of a PR in one pod and the agent that calls it in another. 
 `__X__` fields of both templates, as for `job.yaml`.
 
 The project runtime is one Pod, a Service and a NetworkPolicy, `project-runtime-<name>-<run>`, with the
-labels `try: runtime` and `task`. The pod holds no Secret (it runs the code of the PR; only the
+labels `kind: project-runtime` and `task`. The pod holds no Secret (it runs the code of the PR; only the
 `ghcr` pull secret of the kubelet is named). Its containers are the project (`__IMAGE__`), the
-try sidecar (`__SIDECAR_IMAGE__`, port 8081 for the proxy to the project's port `__PROJECT_PORT__` and 8082 for
+try sidecar (`__SIDECAR_IMAGE__`, port 7700 for the proxy to the project's port `__PROJECT_PORT__` and 7701 for
 the sidecar) and the backing services of `compose.yaml`, which Tenport appends to `initContainers` as
-sidecars (`restartPolicy: Always`, the healthcheck as startup probe). The Service opens only 8081 and 8082.
-The NetworkPolicy lets the pod of `try: agent` of the same task reach these two ports and lets the
+sidecars (`restartPolicy: Always`, the healthcheck as startup probe). The Service opens only 7700 and 7701.
+The NetworkPolicy lets the pod of `kind: try-agent` of the same task reach these two ports and lets the
 pod reach DNS, nothing else.
 
-The try agent is a Job, `try-agent-<name>-<run>`, with the labels `try: agent` and `box: "true"`, and
+The try agent is a Job, `try-agent-<name>-<run>`, with the labels `kind: try-agent` and `box: "true"`, and
 `run/try-agent.sh` (the ConfigMap `try-agent-script`). It logs in with the claude.ai login of
-`agent-<agent id>`, clones the repository at `__SHA__` with the read-only token of the Secret
-`try-agent-<name>-<run>-clone` (key `token`; it has no run placeholder), runs
+`agent-<agent id>`, clones the repository at `__SHA__` with the read-only token that the injector puts in place of the placeholder in the Secret
+`try-agent-<name>-<run>-placeholder` (key `placeholder`, as the check run), runs
 `claude --agent tenbox:try` with `__PROMPT__` in an empty directory, and then runs `tenbox next` in the
 clone. Its environment has `TENBOX_ADDRESS` and `TENBOX_SIDECAR`, the project and sidecar addresses
 of the runtime Service. Its NetworkPolicy lets it reach DNS, the egress proxy, Tenport and the two
 ports of the runtime of its task. Github and Anthropic go through the proxy, which lets every host
 out today (#90).
 
-`box-egress` selects only the pods that have no `try` label, so the two pods above have no other
+`box-egress` selects only the pods whose `kind` is not `project-runtime` or `try-agent`, so the two pods above have no other
 way out than their own policy. `tools/check-try.sh` checks both templates and runs the script
 against stubs.
 
