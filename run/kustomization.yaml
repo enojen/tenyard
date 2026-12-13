@@ -3,7 +3,7 @@ kind: Kustomization
 configMapGenerator:
   - name: run-template
     namespace: tenport
-    files: [job.yaml, check-run.yaml, classes.yaml]
+    files: [job.yaml, check-run.yaml, project-runtime.yaml, try-agent.yaml, classes.yaml]
     options: { disableNameSuffixHash: true }
   - name: check-run-script
     namespace: tenbox
@@ -12,4 +12,8 @@ configMapGenerator:
   - name: worker-agent-script
     namespace: tenbox
     files: [worker-agent.sh]
+    options: { disableNameSuffixHash: true }
+  - name: try-agent-script
+    namespace: tenbox
+    files: [try-agent.sh]
     options: { disableNameSuffixHash: true }

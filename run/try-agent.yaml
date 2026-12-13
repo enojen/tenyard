@@ -1,0 +1,97 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: try-agent-__NAME__-__RUN__
+  labels: { app: tenyard, try: agent, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: tenyard, box: "true", try: agent, task: "__TASK__", project: "__PROJECT__", class: __CLASS__ }
+      annotations: { cluster-autoscaler.kubernetes.io/safe-to-evict: "false" }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch }
+      terminationGracePeriodSeconds: 60
+      imagePullSecrets: [{ name: ghcr }]
+      containers:
+        - name: box
+          image: __IMAGE__
+          imagePullPolicy: Always
+          command: [bash, /etc/tenyard/try-agent/try-agent.sh]
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          env:
+            - { name: TENBOX_TASK, value: "__TASK__" }
+            - { name: TENBOX_PROJECT, value: "__PROJECT__" }
+            - { name: TENBOX_PROJECT_ID, value: "__PROJECT_ID__" }
+            - { name: TENBOX_REPO, value: "__REPO__" }
+            - { name: TENBOX_SHA, value: "__SHA__" }
+            - { name: TENBOX_ADDRESS, value: "__ADDRESS__" }
+            - { name: TENBOX_SIDECAR, value: "__SIDECAR__" }
+            - { name: TENBOX_GIT_NAME, value: "__GIT_NAME__" }
+            - { name: TENBOX_GIT_EMAIL, value: "__GIT_EMAIL__" }
+            - name: TENBOX_PROMPT
+              value: |-
+                __PROMPT__
+            - name: TENBOX_CLONE_TOKEN
+              valueFrom: { secretKeyRef: { name: try-agent-__NAME__-__RUN__-clone, key: token } }
+            - { name: TENBOX_INJECTOR_CA, value: /etc/tenyard/injector/ca.crt }
+            - name: CLAUDE_CREDENTIALS
+              valueFrom: { secretKeyRef: { name: agent-__AGENT_ID__, key: credentials.json } }
+            - { name: TENPORT_URL, value: "http://tenport.tenport.svc.cluster.local:8080" }
+            - name: TENPORT_TOKEN
+              valueFrom: { secretKeyRef: { name: try-agent-__NAME__-__RUN__-token, key: token } }
+            - { name: HTTPS_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
+            - { name: HTTP_PROXY, value: http://proxy.egress.svc.cluster.local:3128 }
+            - { name: NO_PROXY, value: "localhost,127.0.0.1,::1,.svc.cluster.local" }
+            - { name: NODE_USE_ENV_PROXY, value: "1" }
+            - { name: DISABLE_TELEMETRY, value: "1" }
+            - { name: DISABLE_ERROR_REPORTING, value: "1" }
+          resources:
+            requests: { cpu: __CPU__, memory: __MEMORY__, ephemeral-storage: 1Gi }
+            limits: { memory: __MEMORY__, ephemeral-storage: 4Gi }
+          volumeMounts:
+            - { name: home, mountPath: /home/tenbox }
+            - { name: injector-ca, mountPath: /etc/tenyard/injector, readOnly: true }
+            - { name: try-agent-script, mountPath: /etc/tenyard/try-agent, readOnly: true }
+      volumes:
+        - name: home
+          emptyDir: { sizeLimit: 2Gi }
+        - name: injector-ca
+          configMap: { name: injector-ca }
+        - name: try-agent-script
+          configMap: { name: try-agent-script }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: try-agent-__NAME__-__RUN__
+  labels: { app: tenyard, try: agent, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
+spec:
+  podSelector: { matchLabels: { app: tenyard, try: agent, task: "__TASK__" } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: egress } }
+          podSelector: { matchLabels: { app: proxy } }
+      ports: [{ protocol: TCP, port: 3128 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: tenport } }
+          podSelector: { matchLabels: { app: tenport } }
+      ports: [{ protocol: TCP, port: 8080 }]
+    - to:
+        - podSelector: { matchLabels: { app: tenyard, try: runtime, task: "__TASK__" } }
+      ports: [{ protocol: TCP, port: 8081 }, { protocol: TCP, port: 8082 }]

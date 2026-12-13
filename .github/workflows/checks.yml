@@ -33,3 +33,5 @@ jobs:
         run: tools/check-check-run.sh
       - name: Worker agent
         run: tools/check-worker-agent.sh
+      - name: Try
+        run: tools/check-try.sh
