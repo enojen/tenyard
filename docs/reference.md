@@ -113,8 +113,9 @@ Dockerfile of the clone's root with `buildctl` and pushes
 `check.finished` with the reason in `summary`; the Job still ends green. Tenport fills the
 `__X__` fields (`__SHA__`, `__SETUP__`, `__CHECKS__` with one `name=command` per line,
 `__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`). The pod reads the run token from the Secret
-`task-<name>-<run>-token`, key `token` (Tenport writes it, Part F), and `GITHUB_TOKEN` from the
-run placeholder. `tools/check-check-run.sh` runs the script against stubs.
+`task-<name>-<run>-token`, key `token` (Tenport writes it, Part F), and `TENBOX_CLONE_TOKEN` (the read-only
+clone placeholder, as in the try agent) from the run placeholder. `GITHUB_TOKEN` is the write
+placeholder of the worker agent only. `tools/check-check-run.sh` runs the script against stubs.
 
 The Job reads four Secrets and one ConfigMap in the namespace. The first Secret is in
 `secrets/tenbox/`, applied by Flux; Tenport writes the run placeholder of its Jobs, the tenbox
@@ -148,7 +149,7 @@ pod reach DNS, nothing else.
 
 The try agent is a Job, `try-agent-<name>-<run>`, with the labels `kind: try-agent` and `box: "true"`, and
 `run/try-agent.sh` (the ConfigMap `try-agent-script`). It logs in with the claude.ai login of
-`agent-<agent id>`, clones the repository at `__SHA__` with the read-only token that the injector puts in place of the placeholder in the Secret
+`agent-<agent id>`, clones the repository at `__SHA__` with the read-only token (`TENBOX_CLONE_TOKEN`) that the injector puts in place of the placeholder in the Secret
 `try-agent-<name>-<run>-placeholder` (key `placeholder`, as the check run), runs
 `claude --agent tenbox:try` with `__PROMPT__` in an empty directory, and then runs `tenbox next` in the
 clone. Its environment has `TENBOX_ADDRESS` and `TENBOX_SIDECAR`, the project and sidecar addresses
