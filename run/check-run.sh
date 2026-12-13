@@ -74,7 +74,7 @@ trust_injector_ca() {
 
 fetch_sha() {
   { git -C "$repo_dir" init --quiet \
-    && git -C "$repo_dir" fetch --quiet --depth 1 "${TENBOX_REPO/https:\/\//https://x-access-token:$GITHUB_TOKEN@}" "$TENBOX_SHA" \
+    && git -C "$repo_dir" fetch --quiet --depth 1 "${TENBOX_REPO/https:\/\//https://x-access-token:$TENBOX_CLONE_TOKEN@}" "$TENBOX_SHA" \
     && git -C "$repo_dir" checkout --quiet FETCH_HEAD; } 2>&1 | tee "$output_dir/clone.log"
   return "${PIPESTATUS[0]}"
 }
@@ -134,6 +134,7 @@ build_image() {
 
 trust_injector_ca
 clone_repo || finish false "clone of $TENBOX_REPO at $TENBOX_SHA failed" "$(end_of_output "$output_dir/clone.log")"
+unset TENBOX_CLONE_TOKEN
 run_setup || finish false "setup failed with exit $?" "$(end_of_output "$output_dir/setup.log")"
 run_checks
 if [ "${#failed_checks[@]}" -gt 0 ]; then

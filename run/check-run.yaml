@@ -60,7 +60,7 @@ spec:
             - { name: TENBOX_BUILD_IMAGE, value: "__BUILD_IMAGE__" }
             - { name: TENBOX_GIT_NAME, value: "__GIT_NAME__" }
             - { name: TENBOX_GIT_EMAIL, value: "__GIT_EMAIL__" }
-            - name: GITHUB_TOKEN
+            - name: TENBOX_CLONE_TOKEN
               valueFrom: { secretKeyRef: { name: check-run-__NAME__-__RUN__-placeholder, key: placeholder } }
             - { name: TENBOX_INJECTOR_CA, value: /etc/tenyard/injector/ca.crt }
             - { name: TENPORT_URL, value: "http://tenport.tenport.svc.cluster.local:8080" }
