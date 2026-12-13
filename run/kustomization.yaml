@@ -5,10 +5,6 @@ configMapGenerator:
     namespace: tenport
     files: [job.yaml, check-run.yaml, classes.yaml]
     options: { disableNameSuffixHash: true }
-  - name: run-services
-    namespace: tenport
-    files: [services/postgres.yaml]
-    options: { disableNameSuffixHash: true }
   - name: check-run-script
     namespace: tenbox
     files: [check-run.sh]
