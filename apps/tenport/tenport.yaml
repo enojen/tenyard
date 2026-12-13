@@ -17,8 +17,17 @@ rules:
     resources: [jobs]
     verbs: [create, get, list, delete]
   - apiGroups: [""]
-    resources: [pods, pods/log]
+    resources: [pods]
+    verbs: [get, list, create, delete]
+  - apiGroups: [""]
+    resources: [pods/log]
     verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [create]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [create]
   - apiGroups: [""]
     resources: [secrets]
     verbs: [get, create, patch]
@@ -78,6 +87,8 @@ spec:
           ports: [{ containerPort: 8080, name: http }]
           env:
             - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:77f150771c34d7f819c3001320db9a07b88a81f7@sha256:b5ffcca11b0141f6cf471fa497df62bde0ba5a751dc6270f551c37106a0db965 }
+            - { name: TENPORT_REGISTRY, value: registry.registry.svc.cluster.local:5000 }
+            - { name: TENPORT_TRY_SIDECAR_IMAGE, value: ghcr.io/enojen/tenport-try-sidecar:e9a305d78d0136239cc35fb45a3430ef54a835d2@sha256:81a3c00e9fab3e51203970014e0c059b12fc0cb7e94e70cd980ea802610c338e }
             - { name: TENPORT_DATABASE, value: /data/tenport.db }
             - { name: SQLITE_TMPDIR, value: /tmp }
             - { name: TENPORT_RUN_CREDENTIAL_KEY_FILE, value: /run-credentials/key }
