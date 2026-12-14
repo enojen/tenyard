@@ -35,7 +35,10 @@ lines of the PR. Exit code 1 means a difference, not an error; an exit code abov
 
 Whether the API server takes the objects:
 
-    kubectl apply --dry-run=server -f /tmp/apps.yaml
+    kubectl apply --dry-run=server -f /tmp/apps.yaml 2>&1 | cut -c1-300
+
+A refusal prints the whole object; `cut` keeps the first 300 characters of each line, enough to read
+`Error from server (Invalid)`.
 
 What Flux would prune: an object that the base of the PR has and the PR does not build. Build the
 layer on the base (`git archive origin/main clusters | tar -x -C /tmp/base`, then `kustomize build` in it), list the kind, namespace and
