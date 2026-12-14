@@ -26,20 +26,28 @@ The layers are `clusters/tenyard/cluster`, `clusters/tenyard/infrastructure` and
 `clusters/tenyard/apps`. Build the layer that holds the changed file (`git diff --name-only
 origin/main`).
 
-What would change (exit code 1 means a difference, not an error; an exit code above 1 is an error):
+What would change. Flux owns the fields, so a diff with no `--force-conflicts` stops with a
+conflict; the flag only changes the diff, not the cluster. The diff also shows the lines where
+the live cluster is behind `main` (`generation`, an image that a merged PR changed): read only the
+lines of the PR. Exit code 1 means a difference, not an error; an exit code above 1 is an error:
 
-    kubectl diff --server-side -f /tmp/apps.yaml
+    kubectl diff --server-side --force-conflicts -f /tmp/apps.yaml
 
 Whether the API server takes the objects:
 
     kubectl apply --dry-run=server -f /tmp/apps.yaml
 
 What Flux would prune: an object that the base of the PR has and the PR does not build. Build the
-layer on the base (`git show origin/main:<path>` in a clean copy, or `git worktree` is not
-allowed: use `git archive origin/main clusters | tar -x -C /tmp/base`), list the kind, namespace and
+layer on the base (`git archive origin/main clusters | tar -x -C /tmp/base`, then `kustomize build` in it), list the kind, namespace and
 name that only the base has, then read each live:
 
     kubectl get <kind> <name> -n <namespace>
+
+## Trial change
+
+A scenario that needs a change the PR does not have makes it in a copy, never in the worktree:
+`git archive HEAD clusters | tar -x -C /tmp/trial`, edit the copy, then build and run the commands
+on it. Use the same way for a base copy (`git archive origin/main`).
 
 ## Scenarios
 
