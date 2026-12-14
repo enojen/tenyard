@@ -22,3 +22,8 @@ checks:
     try: tools/check-try.sh
 
 id: dnpwi3
+
+# Tenyard holds manifests, not a service: its Try starts no runtime and reads the live cluster
+# (docs/try.md).
+try:
+  runtime: none
