@@ -72,7 +72,7 @@ grep -q 'key: kind, operator: NotIn' "$policy" || fail "box-egress still selects
 
 stubs="$tmp/stubs"
 mkdir -p "$stubs"
-for name in git claude tenbox sleep; do
+for name in git claude tenbox sleep curl; do
   cat > "$stubs/$name" << 'EOF2'
 #!/usr/bin/env bash
 CASE_DIR="${HOME%/home}"
@@ -90,6 +90,11 @@ case "$(basename "$0") $*" in
     [ ! -f "$CASE_DIR/agent-exit" ] || exit "$(cat "$CASE_DIR/agent-exit")"
     ;;
   "tenbox next "*) pwd > "$CASE_DIR/next-directory" ;;
+  "curl "*)
+    failures="$CASE_DIR/sidecar-failures"
+    remaining="$(cat "$failures" 2> /dev/null || echo 0)"
+    [ "$remaining" -le 0 ] || { echo $((remaining - 1)) > "$failures"; exit 7; }
+    ;;
 esac
 exit 0
 EOF2
@@ -146,5 +151,20 @@ run_case clone-never-works
 [ "$(called 'claude --agent')" = 0 ] || fail "the try agent ran without a clone"
 [ "$(called 'sleep')" -ge 4 ] || fail "the clone did not retry"
 [ ! -e "$CASE_DIR/home/.claude/.credentials.json" ] || fail "the login stays after a failed clone"
+
+mkdir -p "$tmp/sidecar-late"
+echo 2 > "$tmp/sidecar-late/sidecar-failures"
+run_case sidecar-late
+[ "$status" = 0 ] || fail "the script exited with $status when the sidecar answers late"
+[ "$(called 'curl .*http://project.test:7701/records')" = 3 ] || fail "the sidecar was not called until it answered: $(grep curl "$CASE_DIR/calls")"
+[ "$(called 'claude --agent')" = 1 ] || fail "the try agent did not start once"
+
+mkdir -p "$tmp/sidecar-never"
+echo 1000 > "$tmp/sidecar-never/sidecar-failures"
+run_case sidecar-never
+[ "$status" != 0 ] || fail "exit is 0 when the sidecar never answers"
+[ "$(called 'claude --agent')" = 0 ] || fail "the try agent started without a sidecar"
+[ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run when the sidecar never answers"
+grep -q 'http://project.test:7701.*60' "$CASE_DIR/log" || fail "the log names no sidecar address and time: $(cat "$CASE_DIR/log")"
 
 exit "$failed"

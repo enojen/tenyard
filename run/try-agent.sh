@@ -6,6 +6,8 @@ repo_dir="$HOME/repo"
 empty_dir="$HOME/try"
 plugin_dir=/opt/tenbox
 clone_attempts=5
+sidecar_attempts=30
+sidecar_pause=2
 box_env=(HOME="$HOME" PATH="$PATH" USER=tenbox LOGNAME=tenbox SHELL=/bin/bash)
 
 log() { echo "try agent: $*"; }
@@ -70,6 +72,15 @@ set_git_identity() {
   git config --global user.email "$TENBOX_GIT_EMAIL"
 }
 
+wait_for_sidecar() {
+  local attempt
+  for attempt in $(seq 1 "$sidecar_attempts"); do
+    clean_env curl --silent --output /dev/null --max-time 5 "$TENBOX_SIDECAR/records" && return 0
+    [ "$attempt" -eq "$sidecar_attempts" ] || sleep "$sidecar_pause"
+  done
+  return 1
+}
+
 run_try_agent() {
   mkdir -p "$empty_dir"
   (cd "$empty_dir" && clean_env claude --agent tenbox:try --permission-mode bypassPermissions -p "$TENBOX_PROMPT" < /dev/null)
@@ -101,8 +112,13 @@ install_tenbox_plugin || { log "the Tenbox plugin could not be installed"; exit 
 clone_repo || { log "clone of $TENBOX_REPO at $TENBOX_SHA failed"; exit 1; }
 unset CLAUDE_CREDENTIALS TENBOX_CLONE_TOKEN
 
-run_try_agent
-agent_status=$?
-log "try agent ended with exit code $agent_status"
+if wait_for_sidecar; then
+  run_try_agent
+  agent_status=$?
+  log "try agent ended with exit code $agent_status"
+else
+  agent_status=1
+  log "the sidecar at $TENBOX_SIDECAR did not answer in $((sidecar_attempts * sidecar_pause)) s: the try agent does not start"
+fi
 start_next_run
 exit "$agent_status"
