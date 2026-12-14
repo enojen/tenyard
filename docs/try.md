@@ -41,7 +41,7 @@ A refusal prints the whole object; `cut` keeps the first 300 characters of each 
 `Error from server (Invalid)`.
 
 What Flux would prune: an object that the base of the PR has and the PR does not build. Build the
-layer on the base (`git archive origin/main clusters | tar -x -C /tmp/base`, then `kustomize build` in it), list the kind, namespace and
+layer on the base (`git archive origin/main | tar -x -C /tmp/base`, then `kustomize build` in it), list the kind, namespace and
 name that only the base has, then read each live:
 
     kubectl get <kind> <name> -n <namespace>
@@ -49,7 +49,7 @@ name that only the base has, then read each live:
 ## Trial change
 
 A scenario that needs a change the PR does not have makes it in a copy, never in the worktree:
-`git archive HEAD clusters | tar -x -C /tmp/trial`, edit the copy, then build and run the commands
+`git archive HEAD | tar -x -C /tmp/trial`, edit the copy, then build and run the commands
 on it. Use the same way for a base copy (`git archive origin/main`).
 
 ## Scenarios
