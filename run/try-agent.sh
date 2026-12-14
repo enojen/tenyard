@@ -48,9 +48,9 @@ install_tenbox_plugin() {
 }
 
 fetch_sha() {
-  { git -C "$repo_dir" init --quiet \
-    && git -C "$repo_dir" fetch --quiet --depth 1 "${TENBOX_REPO/https:\/\//https://x-access-token:$TENBOX_CLONE_TOKEN@}" "$TENBOX_SHA" \
-    && git -C "$repo_dir" checkout --quiet FETCH_HEAD; } 2>&1
+  { clean_env git -C "$repo_dir" init --quiet \
+    && clean_env git -C "$repo_dir" fetch --quiet --depth 1 "${TENBOX_REPO/https:\/\//https://x-access-token:$TENBOX_CLONE_TOKEN@}" "$TENBOX_SHA" \
+    && clean_env git -C "$repo_dir" checkout --quiet FETCH_HEAD; } 2>&1
 }
 
 clone_repo() {

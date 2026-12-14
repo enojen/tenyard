@@ -82,6 +82,7 @@ case "$(basename "$0") $*" in
     failures="$CASE_DIR/clone-failures"
     remaining="$(cat "$failures" 2> /dev/null || echo 0)"
     [ "$remaining" -le 0 ] || { echo $((remaining - 1)) > "$failures"; echo "fatal: unable to access the repository" >&2; exit 128; }
+    env | sort > "$CASE_DIR/fetch-env"
     touch "$HOME/repo/tenbox.yaml"
     ;;
   "claude --agent "*)
@@ -125,6 +126,10 @@ grep -q 'claude --agent tenbox:try --permission-mode bypassPermissions -p Try ta
 [ "$(cat "$CASE_DIR/claude-directory")" = "$CASE_DIR/home/try" ] || fail "claude ran in $(cat "$CASE_DIR/claude-directory"), want an empty directory"
 [ -z "$(ls -A "$CASE_DIR/home/try")" ] || fail "the directory of the try agent is not empty"
 [ "$(cat "$CASE_DIR/next-directory")" = "$CASE_DIR/home/repo" ] || fail "tenbox next ran in $(cat "$CASE_DIR/next-directory"), want the clone"
+fetch_bundle="$(sed -n 's/^GIT_SSL_CAINFO=//p' "$CASE_DIR/fetch-env")"
+[ -n "$fetch_bundle" ] || fail "the fetch has no GIT_SSL_CAINFO"
+grep -q 'injector ca' "$fetch_bundle" 2> /dev/null || fail "the bundle of the fetch does not hold the injector CA"
+grep -q '^TENBOX_CLONE_TOKEN=' "$CASE_DIR/fetch-env" && fail "the fetch has the clone token in its env"
 for name in CLAUDE_CREDENTIALS TENBOX_CLONE_TOKEN GITHUB_TOKEN; do
   grep -q "^$name=" "$CASE_DIR/claude-env" && fail "the try agent sees $name"
 done
