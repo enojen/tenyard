@@ -27,10 +27,6 @@ spec:
         limits: { memory: __MEMORY__, ephemeral-storage: 4Gi }
     - name: try-sidecar
       image: __SIDECAR_IMAGE__
-      env:
-        - { name: TRY_PROJECT_PORT, value: "__PROJECT_PORT__" }
-        - { name: TRY_PROXY_PORT, value: "7700" }
-        - { name: TRY_SIDECAR_PORT, value: "7701" }
       ports:
         - { name: try-proxy, containerPort: 7700 }
         - { name: try-sidecar, containerPort: 7701 }
