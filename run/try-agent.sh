@@ -6,8 +6,9 @@ repo_dir="$HOME/repo"
 empty_dir="$HOME/try"
 plugin_dir=/opt/tenbox
 clone_attempts=5
-sidecar_attempts=30
-sidecar_pause=2
+sidecar_attempts=20
+sidecar_pause=1
+sidecar_call_timeout=2
 box_env=(HOME="$HOME" PATH="$PATH" USER=tenbox LOGNAME=tenbox SHELL=/bin/bash)
 
 log() { echo "try agent: $*"; }
@@ -75,7 +76,7 @@ set_git_identity() {
 wait_for_sidecar() {
   local attempt
   for attempt in $(seq 1 "$sidecar_attempts"); do
-    clean_env curl --silent --output /dev/null --max-time 5 "$TENBOX_SIDECAR/records" && return 0
+    clean_env curl --silent --output /dev/null --max-time "$sidecar_call_timeout" "$TENBOX_SIDECAR/records" && return 0
     [ "$attempt" -eq "$sidecar_attempts" ] || sleep "$sidecar_pause"
   done
   return 1
@@ -118,7 +119,7 @@ if wait_for_sidecar; then
   log "try agent ended with exit code $agent_status"
 else
   agent_status=1
-  log "the sidecar at $TENBOX_SIDECAR did not answer in $((sidecar_attempts * sidecar_pause)) s: the try agent does not start"
+  log "the sidecar at $TENBOX_SIDECAR did not answer in $((sidecar_attempts * (sidecar_pause + sidecar_call_timeout))) s: the try agent does not start"
 fi
 start_next_run
 exit "$agent_status"
