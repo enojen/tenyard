@@ -6,7 +6,7 @@ can repeat it. One row per Job; a Job is one tenbox command and the claude sessi
 ## Start timeline (TEN-519)
 
 Source: the pod events of namespace `tenbox` (`kubectl get events`), 2026-10-26, node
-`tenbox-ci` (cx33), image `ghcr.io/enojen/tenbox-box:latest` (415 MB compressed), task TEN-476
+`<server>` (cx33), image `ghcr.io/enojen/tenbox-box:latest` (415 MB compressed), task TEN-476
 of project tenbox. Times from the Job's `creationTimestamp`.
 
 | Job (UTC) | volume attached | image pull | container started | note |
@@ -117,7 +117,7 @@ What it says:
 - Scale-down: an empty worker went 3 min after it was unneeded (`UNNEEDED_TIME=3m` in the
   rehearsal; 50 min on the cluster), its Hetzner server with it.
 
-On the cluster after the move (tenbox-ci as control plane only), two read-only boxes of
+On the cluster after the move (the server as control plane only), two read-only boxes of
 tenbox-demo with the box image (`task/run.sh DEMO-1 ls`, `run/measure.sh`), 2026-10-26:
 
 | Job (UTC) | class | worker | scheduled | volume attached | image pull | ready |
@@ -199,7 +199,8 @@ to 300. Decision: 2048 PIDs per pod, about 4 times the worst case seen (~240 in 
 
 A pod that wrote 1 GiB to `/tmp` with an `ephemeral-storage` limit of 512Mi was evicted ("Pod
 ephemeral local storage usage exceeds the total limit of containers 512Mi."); the same pod
-with no limit went on. boot.sh logs `pids peak` next to `memory peak` from tenbox#223 on.
+with no limit went on. boot.sh logged `pids peak` next to `memory peak` from tenbox#223 on;
+`run/worker-agent.sh` logs neither.
 
 ## Tetragon on a worker (#94)
 
