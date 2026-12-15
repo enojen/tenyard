@@ -5,7 +5,7 @@ cluster is built, run and rebuilt; `docs/numbers.md` holds the measurements.
 
 ## One run: `run/`
 
-One agent run is one Job: the box image, one tenbox command, the home on `/home/tenbox` (an
+A worker agent run is one Job: the box image, one tenbox command, the home on `/home/tenbox` (an
 `emptyDir` of at most 8 GiB on the node's disk), the secrets as env. There is no task archive:
 git holds the code and Tenport holds the events. `run/worker-agent.sh` (the ConfigMap
 `worker-agent-script` of namespace `tenbox`) is the box's command. It trusts the injector CA,
@@ -16,19 +16,18 @@ with a log line when `tenbox.yaml` is not tracked there), and runs `TENBOX_CMD` 
 project's variables (`TENBOX_ENV`) and the env a box needs. Then it waits while a claude session
 of this run works (idle for 1 minute ends the wait), and then until the Tenbox outbox
 (`~/.tenbox/<project id>/outbox`) is empty, at most 10 minutes: past that it logs the events that
-are left. Last it removes the logins and exits with the command's exit code. The run token is
-`TENPORT_TOKEN`, read from the Secret `task-<name>-<run>-token`. The agent fills the `__X__` fields
-of `run/job.yaml` and posts it to the cluster API.
+are left. Then it runs `tenbox next` in the clone, removes the logins and exits with the
+command's exit code. The run token is `TENPORT_TOKEN`, read from the Secret
+`task-<name>-<run>-token`. After `POST /runs`, Tenport fills the `__X__` fields of `run/job.yaml`
+and creates the Job.
 `tools/check-worker-agent.sh` runs the script against stubs.
 
 ```
-tenbox machine run TEN-451 -- tenbox start TEN-451
-tenbox machine logs TEN-451 --follow
+tenbox start TEN-451 --cluster
 ```
 
-The Job is `task-<task>-<time>` with the labels `app: tenyard, task: <task>`; a task has one
-run at a time (its volume mounts on one pod), so the agent refuses while a Job of the task is
-active. The Job runs at most 8 hours, never retries, gets 60 seconds to stop, and is
+The Job is `task-<name>-<run>` with the labels `app`, `task`, `project`, `project-id` and
+`command`. The Job runs at most 8 hours, never retries, gets 60 seconds to stop, and is
 deleted 10 minutes after it ends. Its CPU and RAM come from a resource class (below). No box
 runs on the server: a Job that fits on no worker makes the autoscaler add one, and the box
 starts there in about 2 minutes instead of 20 s (`docs/numbers.md`); a worker with no box
@@ -37,13 +36,14 @@ goes after 50 minutes, counted from its last box, not from its billed hour (#33 
 
 The box runs as `tenbox` (uid 1000), not root, with no privilege escalation, no capabilities
 and the runtime's default seccomp profile; the pod's `fsGroup` gives a new volume to its group.
-A pod of namespace `tenbox` reaches DNS and the internet only: the NetworkPolicy `box-egress`
-(`clusters/tenyard/cluster/networkpolicy.yaml`) drops its traffic to the private ranges, the link-local
-range with the cloud metadata endpoint, and so to the cluster API, the nodes and other pods.
+A box reaches DNS, the egress proxy, buildkitd, port 8080 of Tenport and the internet only: the
+NetworkPolicy `box-egress` (`clusters/tenyard/cluster/networkpolicy.yaml`) drops its traffic to the
+other private ranges, the link-local range with the cloud metadata endpoint, and so to the cluster
+API, the nodes and other pods.
 Ingress is open, so the procs sidecar is still scraped. A pod gets at most 2048 PIDs (the
-workers' kubelet, `infrastructure/autoscaler/worker-cloud-init.yaml`), and the box at most 4Gi of the
-node's disk outside its volume (`ephemeral-storage`, request 256Mi): past it the kubelet evicts
-the pod (`docs/numbers.md`, "PIDs and local disk of a box").
+workers' kubelet, `infrastructure/autoscaler/worker-cloud-init.yaml`), and the box at most 12Gi of the
+node's disk, its home included (`ephemeral-storage`, request 1Gi; the home alone at most 8Gi):
+past it the kubelet evicts the pod (`docs/numbers.md`, "PIDs and local disk of a box").
 
 The box goes out through the egress proxy, Squid in namespace `egress` (`apps/egress`): the
 Job sets `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` (localhost, for the services of a test),
@@ -59,8 +59,8 @@ only the hosts the log shows.
 
 Squid sends the CONNECT of four credential hosts, `github.com`, `api.github.com`, `api.linear.app`
 and `api.clickup.com`, to the injector (a sidecar in Squid's pod, `apps/egress/proxy.yaml`; code
-in enojen/tenport, `crates/injector`) on `127.0.0.1:3129` and never straight out, so without the injector these hosts fail. The injector ends the box's TLS
-with a leaf of its own CA and writes the run's real token in place of the run placeholder
+in enojen/tenport, `crates/tenport-injector`) on `127.0.0.1:3129` and never straight out, so without the injector these hosts fail. The injector ends the box's TLS
+with a leaf of its own CA and writes the run's GitHub token in place of the run placeholder
 (`tbxph_...`) in `Authorization`; it asks Tenport for that token (`POST /run-credentials`
 with its own token), so only a placeholder of Tenport's Jobs gets one. Any other `Authorization` passes as it is, and it never reads a body. The box
 trusts the CA through the ConfigMap `injector-ca` of namespace `tenbox`, mounted at
@@ -73,8 +73,10 @@ first request after it is back). The pod reaches port 8080 of Tenport for the lo
 
 ### Resource classes
 
-`run/classes.yaml` names two classes; the agent picks one per Job (tenbox: `machine.class` of the
-project's `tenbox.yaml`, default `build`), and the pod carries it as the label `class`:
+`run/classes.yaml` names two classes. The `class` of `POST /runs` picks one per run. The pod of
+a worker agent, a check run or a try agent carries it as the label `class`. Tenbox asks for
+`build` for a worker agent; a check run, a project runtime and a try agent get `build` when the
+request names no class:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
@@ -86,11 +88,13 @@ and needs full cores only while tests run, so boxes share the cores by their req
 one that runs tests takes every idle core. A limit would throttle it while the node has cores to
 spare. RAM is different: memory that is in use cannot be taken back, so a node whose boxes ask
 for less than they hold kills one of them. Two boxes with a 2Gi request and a 4 GB test sweep
-each ran tenbox-ci out of memory on 2026-10-26. So the RAM request is the limit, and both follow
+each ran the server out of memory on 2026-10-26. So the RAM request is the limit, and both follow
 the measured peak.
 
-The box logs that peak as its last line, `tenbox-boot: memory peak <MiB> MiB, cpu <s> s`
-(the cgroup's `memory.peak`, file cache included, so the need is at most that). Measured on
+boot.sh, the box's script before `run/worker-agent.sh`, logged that peak as its last line,
+`tenbox-boot: memory peak <MiB> MiB, cpu <s> s` (the cgroup's `memory.peak`, file cache
+included, so the need is at most that). `worker-agent.sh` does not log it; the Grafana row "Box
+runs" shows the memory peak of each run (`docs/operations.md`, "Grafana"). Measured on
 2026-10-26, tenbox's own task TEN-476:
 
 | run | memory peak | CPU time | time |
@@ -113,25 +117,23 @@ Dockerfile of the clone's root with `buildctl` and pushes
 `check.finished` with the reason in `summary`; the Job still ends green. Tenport fills the
 `__X__` fields (`__SHA__`, `__SETUP__`, `__CHECKS__` with one `name=command` per line,
 `__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`). The pod reads the run token from the Secret
-`task-<name>-<run>-token`, key `token` (Tenport writes it, Part F), and `TENBOX_CLONE_TOKEN` (the read-only
-clone placeholder, as in the try agent) from the run placeholder. `GITHUB_TOKEN` is the write
+`check-run-<name>-<run>-token`, key `token` (Tenport writes it), and `TENBOX_CLONE_TOKEN` (the read-only
+clone placeholder, as in the try agent) from the Secret `check-run-<name>-<run>-placeholder`. `GITHUB_TOKEN` is the write
 placeholder of the worker agent only. `tools/check-check-run.sh` runs the script against stubs.
 
-The Job reads four Secrets and one ConfigMap in the namespace. The first Secret is in
-`secrets/tenbox/`, applied by Flux; Tenport writes the run placeholder of its Jobs, the tenbox
-server that of the others,
-Tenport writes the login of the run's agent, which the login sync sends, and the agent writes the project Secret before each Job
-(tenbox: `tenbox machine run`). The ConfigMap `injector-ca` (`ca.crt`) is the injector's CA,
-from `apps/egress/injector-ca.crt`:
+A worker agent Job reads four Secrets of the namespace. The first Secret is in
+`secrets/tenbox/`, applied by Flux. Tenport writes the other three: the run placeholder, the run
+token, and the login of the run's agent, which the login sync sends. The ConfigMap `injector-ca`
+(`ca.crt`) is the injector's CA, from `apps/egress/injector-ca.crt`:
 
 | Secret | Key | What |
 |---|---|---|
 | `ghcr` | `.dockerconfigjson` | pull secret of the private image (a GitHub token with `read:packages`) |
-| `task-<name>-<run>-placeholder` | `placeholder` | the run placeholder, `tbxph_` and an HMAC of the Job's uid: the injector writes the run token in its place, a GitHub App token for the repository of the Job's project only (contents, pull requests and issues write; checks and commit statuses read), one hour long. Empty when the App is not installed there, and the box then stops at start. The pod waits until Tenport writes it; the Job owns it, so it goes with the Job. The Job carries the label `project-id` for it |
+| `task-<name>-<run>-placeholder` | `placeholder` | the run placeholder, `tbxph_` and an HMAC of the Job's uid: the injector writes the run's GitHub token in its place, a GitHub App token for the repository of the Job's project only (contents, pull requests and issues write; checks and commit statuses read), one hour long. Empty when the App is not installed there, and the box then stops at start. The pod waits until Tenport writes it; the Job owns it, so it goes with the Job. The Job carries the label `project-id` for it |
 | `agent-<agent id>` | `credentials.json` | the claude.ai login of the run's agent, `~/.claude/.credentials.json`: the run's agent is the one `POST /runs` names, else the user's default agent. Tenport writes it (`PUT /agents/{agent}/login`) |
-| `project-<project id>` | `tracker_api_key`, `ntfy_url` | the project's tracker key and notification topic (both optional) |
+| `task-<name>-<run>-token` | `token` | the run token (`tbxr_`), `TENPORT_TOKEN`: the run's calls to Tenport, for its own task, while its Job runs. Tenport writes it; the Job owns it |
 
-What the box does with them is the image's business (tenbox `machines/k8s/boot.sh`).
+`run/worker-agent.sh` says what the box does with them.
 
 ### Try on the cluster: `run/project-runtime.yaml` and `run/try-agent.yaml`
 
@@ -165,7 +167,7 @@ against stubs.
 
 cAdvisor sees a box as one cgroup: claude, the tests, `tsc` and the installs are one number.
 To see which of them uses the CPU and the RAM, every box pod has a second native sidecar,
-`processes`: procs, a small Rust program in enojen/tenport, `crates/procs` (one static binary on
+`processes`: procs, a small Rust program in enojen/tenport, `crates/tenport-procs` (one static binary on
 scratch, image `ghcr.io/enojen/tenport-procs`), on port 9256. The pod
 shares one process namespace (`shareProcessNamespace`), so the sidecar sees the box's processes.
 VictoriaMetrics scrapes it every 10 s (`docs/operations.md`, "Metrics").
@@ -184,7 +186,7 @@ cgroup counts as `anon`. Resident memory (RSS) would count a shared page of a fi
 and its libraries, once in every process: on a `bun test` run the RSS sum was 2.6 times the
 group's real memory. The file cache is not in any group; cAdvisor has it for the pod.
 
-`crates/procs/groups.conf` of tenport, inside the image, puts each process into the first group whose rule matches
+`crates/tenport-procs/groups.conf` of tenport, inside the image, puts each process into the first group whose rule matches
 its command line. Below a sticky group every descendant stays in it (a whole test run is `test`,
 also the git it calls); below an open group a descendant that matches a rule takes that group,
 and one that matches none stays in its parent's group:
@@ -199,8 +201,8 @@ and one that matches none stays in its parent's group:
 | `install` | sticky | `bun`, `npm`, `pnpm`, `yarn` `install`, `ci`, `i`, `add` |
 | `git` | sticky | git and its helpers |
 | `procs` | open | procs itself, in its own sidecar |
-| `service` | sticky | the sidecars of `run/services/` |
-| `other` | open | boot.sh, sudo, its poll of the sessions, the pause process |
+| `service` | sticky | postgres, redis-server and mysqld |
+| `other` | open | the `bash -c` around the tenbox command, sudo, tee, the poll of the sessions (`claude agents`), the pause process |
 
 The series are `tenyard_procs_cpu_seconds_total`, `tenyard_procs_anon_bytes`,
 `tenyard_procs_anon_peak_bytes` (the highest group sum at any read) and
@@ -260,14 +262,14 @@ Known limits:
   counts the pod's cgroup, which holds them all.
 - A peak shorter than one read (100 ms) is missed.
 - The planner, worker and reviewer subagents share one `claude` process and are not split.
-- PID 1 of the pod is the pause process, not boot.sh. So boot.sh ends at once on the `SIGTERM`
-  of a deleted pod; as PID 1 it ignored the signal and ran on until it ended by itself or the
-  60 s grace ran out (a deleted `status` run, 2026-11-06: gone after 2 s, before after 31 s).
+- PID 1 of the pod is the pause process, not the box's script. So the script ends at once on the
+  `SIGTERM` of a deleted pod; boot.sh, as PID 1, ignored the signal and ran on until it ended by
+  itself or the 60 s grace ran out (a deleted `status` run, 2026-11-06: gone after 2 s, before after 31 s).
 
 ## Tools
 
 `tools/install.sh` downloads every tool into `.tools/bin`, each pinned by version and sha256:
-kustomize, kubeconform, kube-linter, shellcheck, sops, tofu and flux. It also points git at
+kustomize, kubeconform, kube-linter, shellcheck, sops, tofu, flux and promtool. It also points git at
 `.githooks/`.
 
 | Script | Does |
@@ -276,7 +278,16 @@ kustomize, kubeconform, kube-linter, shellcheck, sops, tofu and flux. It also po
 | `check-scripts.sh` | shellcheck on every script and git hook |
 | `check-secrets.sh` | fails on a file in `secrets/` that sops did not encrypt and on a Secret with values in a layer; `--staged` is the pre-commit hook |
 | `check-hetzner.sh` | `tofu fmt` and `validate` of `hetzner/`, with no token and no state |
+| `check-alerts.sh` | runs the Grafana alert against fake series with promtool |
+| `check-registry.sh` | runs the zot config in a throwaway container and calls it with both users |
+| `check-buildkit.sh` | builds and pushes an image with zot, the registry proxy and buildkitd in containers |
+| `check-check-run.sh` | runs `run/check-run.sh` against stubs |
+| `check-worker-agent.sh` | runs `run/worker-agent.sh` against stubs |
+| `check-try.sh` | checks the templates of Try and runs `run/try-agent.sh` against stubs |
+| `check-box.sh` | builds the box image and checks it; needs docker and `TENBOX_REF` |
+| `check-cluster.sh` | a pod on a new volume and a new worker (`docs/operations.md`, "Check") |
 | `apply-secrets.sh --diff` | what the Secrets in git would change on the cluster, values hidden |
 | `check-backup.sh [<day>]` | downloads a day's backups and checks that they open, decrypted in RAM in a container with no network |
 
-The first four are the checks of `tenbox.yaml` and of CI on every PR.
+The first ten are the checks of `tenbox.yaml` and of CI on every PR
+(`.github/workflows/checks.yml`). The workflow `box` runs `check-box.sh`.

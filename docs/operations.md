@@ -1,7 +1,7 @@
 # Operations
 
 One Hetzner server runs k3s with the control plane and a worker on the same node. The
-first cluster lives on `tenbox-ci` (cx33, 4 vCPU, 8 GB, Ubuntu 24.04), next to the GitHub
+first cluster lives on `<server>` (cx33, 4 vCPU, 8 GB, Ubuntu 24.04), next to the GitHub
 Actions runners and Docker that were already there. k3s reserves one core and 1.5 GiB for
 them, so pods see 3 cores and about 6 GB.
 
@@ -198,7 +198,7 @@ All commands run on the server as root, except where noted.
 Boxes run on workers that the cluster autoscaler adds and removes; the server keeps the
 control plane, the CCM, the CSI controller and the autoscaler, and gets a taint so no box runs
 there. Three things make the Hetzner autoscaler work with k3s, all found in a rehearsal on a
-throwaway server before tenbox-ci (2026-10-26):
+throwaway server before the control-plane server (2026-10-26):
 
 - The autoscaler finds a node's server by `spec.providerID` = `hcloud://<server id>`. k3s
   writes `k3s://<node name>`, and the autoscaler then deletes every new worker after 15 minutes
@@ -295,7 +295,7 @@ control plane (`apps/monitoring/monitoring.yaml`). It scrapes every 30 s:
   cAdvisor has hundreds more.
 - the `processes` sidecar of each running box pod, every 10 s, from the pod IP: CPU, anonymous
   memory and process count per process group inside the box, with the pod's `task`, `project`,
-  `command` and `class` (README, "Process metrics"). A Role in namespace `tenbox` lets
+  `command` and `class` (`docs/reference.md`, "Process metrics"). A Role in namespace `tenbox` lets
   VictoriaMetrics list the pods there; it reads no other namespace's pods.
 
 ```
@@ -321,7 +321,7 @@ Grafana shows one dashboard, Tenyard, over VictoriaMetrics (`apps/monitoring/gra
 - **Box runs**: a table with one row per run (task, command, project, class, machine, start, run
   time, memory peak and its share of the class limit, CPU seconds, OOM kills), then the memory,
   CPU and CPU waiting of each run over time.
-- **Inside the runs**: CPU and anon memory per process group (README, "Process metrics"), and the
+- **Inside the runs**: CPU and anon memory per process group (`docs/reference.md`, "Process metrics"), and the
   CPU seconds and memory peak per group over the time range.
 
 The variables `machine`, `project`, `task` and `command` filter the rows below the numbers; a
@@ -393,9 +393,8 @@ stops after Squid. It runs as a non-root user with a read-only root file system;
 `docs/reference.md` says what it does. Its CA
 certificate is `apps/egress/injector-ca.crt` (public, in git); the CA key and the injector's
 token for Tenport are the Secret `egress/injector`, the token the same as the `injector-token` of
-`tenport/run-credentials`. The injector asks Tenport since tenyard #131, so a Job of
-`tenbox machine run`, whose placeholder the tenbox server writes, has no GitHub until the CLI
-starts its runs through Tenport (enojen/tenport, `docs/capabilities.md`, section 9, step 6). A new CA, valid 5 years, for the four credential
+`tenport/run-credentials`. The injector asks Tenport since tenyard #131, so only the placeholder
+of a Job that Tenport started gets a token. A new CA, valid 5 years, for the four credential
 hosts:
 
 ```
@@ -462,12 +461,12 @@ the login files. Under gVisor the host kernel would see only `runsc`, not the bo
 
 ## Tenport
 
-Tenport (enojen/tenport, image `ghcr.io/enojen/tenport-server`, public) takes over from the
-tenbox server step by step (enojen/tenport, `docs/capabilities.md`, section 9). It runs in
-namespace `tenport` on the server, next to the control plane (`apps/tenport/`):
+Tenport (enojen/tenport, image `ghcr.io/enojen/tenport-server`, public) is the backend: it
+starts every run, after `POST /runs`. It runs in namespace `tenport` on the server, next to the
+control plane (`apps/tenport/`):
 
 - Its SQLite file is `/data/tenport.db` on a 10 GB Hetzner volume kept with `Retain`. It has no
-  backup yet: the `backup` command comes in a later step, and today it holds only accounts.
+  backup yet.
 - The Service `tenport:8080` answers inside the cluster only. People reach Tenport at
   `https://tenport.<tailnet>.ts.net`, from the devices of the tailnet only: a Tailscale node
   `tenport` like Grafana's (`apps/tenport/tailnet.yaml`).
@@ -536,7 +535,7 @@ changes that line; Tenport's `server.yml` pushes every commit with its sha as th
 
 ## Registry
 
-zot (`apps/registry/`) keeps the project images: the check runtime pushes `<project>:<sha>`,
+zot (`apps/registry/`) keeps the project images: the check run pushes `<project>:<sha>`,
 the project runtime and every node pull it. One replica on the server next to the control plane,
 its images on a 20 GiB `hcloud-volumes` volume and not in the bucket, so a push and a pull stay on
 the cluster's network; git builds the images again, so they are not in the backup. The Service
@@ -582,7 +581,7 @@ removes the empty node. A new cluster starts with 1 replica until Tenport sets 0
   --tlskey ... build ... --output type=image,name=registry.registry.svc.cluster.local:5000/<project>:<sha>,push=true,registry.insecure=true`.
   The Job sets `NO_PROXY` to `buildkitd.buildkit.svc.cluster.local` besides its own list, or
   `buildctl` goes to the egress proxy. The build steps run in the pod of the daemon, so a check
-  runtime passes the build args `HTTPS_PROXY` and `HTTP_PROXY`, each also in lowercase
+  run passes the build args `HTTPS_PROXY` and `HTTP_PROXY`, each also in lowercase
   (`--opt build-arg:HTTPS_PROXY=http://proxy.egress.svc.cluster.local:3130` and so on), to
   `buildctl`. Port 3130 of the proxy (named `buildkit`) never goes to the injector: `github.com`
   is reached direct, with GitHub's own certificate, which a clean build container trusts. A box
@@ -626,7 +625,7 @@ build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 an
 ## Box image
 
 `box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run on the cluster: the
-worker agent, the check runtime and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
+worker agent, the check run and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
 bun, claude (the version is pinned, no self-update), `buildctl` copied from the same
 `moby/buildkit` tag and digest as `apps/buildkit/`, and Tenbox at `/opt/tenbox` from the
 build arg `TENBOX_REF` (a full sha) with its Claude Code plugin installed for the user `tenbox`
@@ -670,8 +669,8 @@ the daily backup keeps it next to the datastore ("Backups").
 
 What it protects: a copy of `state.db` alone, such as a stray backup or a debug copy, shows no
 Secret. What it does not protect: root on the server reads the key as well, and a snapshot of
-the server's disk holds both. Step 4 of Tenport's move puts the tracker keys of the projects in
-Secrets; this keeps them out of a copy of the datastore.
+the server's disk holds both. Tenport keeps the tracker key of each project in the Secret
+`project-<project id>`; this keeps it out of a copy of the datastore.
 
 `tools/check-backup.sh` prints `k3s secrets encrypted: <n> of <all>`, read from a day's backup.
 
@@ -739,7 +738,7 @@ agent, or its autoscaler and CSI driver act on this project.
 13 minutes in the rehearsal, which ran before Flux: steps 4 and 5 then were `kubectl apply -k`
 and `tools/apply-secrets.sh`.
 
-1. In the Hetzner console: the project, a read and write API token, and the SSH keys `tenzel`
+1. In the Hetzner console: the project, a read and write API token, and the SSH keys `<your key>`
    (for `hetzner/`) and `main` (the autoscaler gives it to each worker, `HCLOUD_SSH_KEY`).
 2. `hetzner/`: a new state file and `tofu apply`. `location` picks another place when `hel1`
    has no cx33 (`resource_unavailable`; in the rehearsal, hel1 and fsn1 had none, nbg1 did).
@@ -756,8 +755,8 @@ and `tools/apply-secrets.sh`.
    (`systemctl --user start tenbox-login-sync.service`), and Tenport writes
    `agent-<agent id>`; then a task Job.
 
-On the server, the volume and node watches see the volumes and nodes of the old cluster gone
-and record `volume.removed` and `node.removed` for each, at the start.
+In the rehearsal, the tenbox server, which ran on the cluster then, saw the volumes and nodes of
+the old cluster gone and recorded `volume.removed` and `node.removed` for each, at the start.
 
 ## Check
 
