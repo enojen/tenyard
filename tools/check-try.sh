@@ -35,7 +35,7 @@ grep -q 'name: ghcr' <<< "$pod" || fail "the pod has no pull secret for the side
 grep -q 'port: 7700, targetPort: try-proxy' <<< "$service" || fail "the Service does not open the proxy port"
 grep -q 'port: 7701, targetPort: try-sidecar' <<< "$service" || fail "the Service does not open the sidecar port"
 [ "$(grep -c 'targetPort' <<< "$service")" = 2 ] || fail "the Service opens another port"
-grep -q 'kind: try-agent, task: "__TASK__"' <<< "$runtime_policy" || fail "the runtime ingress is not limited to the try agent of its task"
+grep -q 'kind: try-agent, task: "__TASK__", project-id: "__PROJECT_ID__"' <<< "$runtime_policy" || fail "the runtime ingress is not limited to the try agent of its task and project"
 [ "$(grep -c 'podSelector' <<< "$(sed -n '/ingress:/,/egress:/p' <<< "$runtime_policy")")" = 1 ] || fail "the runtime ingress has more than one source"
 grep -q 'ports: \[{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }\]' <<< "$(sed -n '/ingress:/,/egress:/p' <<< "$runtime_policy")" || fail "the runtime ingress is not limited to the two sidecar ports"
 runtime_egress="$(sed -n '/^  egress:/,$p' <<< "$runtime_policy")"
@@ -48,10 +48,10 @@ agent_policy="$(document_of "$agent" NetworkPolicy)"
 [ -n "$agent_policy" ] || fail "the template has no NetworkPolicy"
 agent_egress="$(sed -n '/^  egress:/,$p' <<< "$agent_policy")"
 [ "$(grep -c -- '- to:' <<< "$agent_egress")" = 4 ] || fail "the try agent egress has not four targets"
-for target in 'k8s-app: kube-dns' 'app: proxy' 'app: tenport' 'kind: project-runtime, task: "__TASK__"'; do
+for target in 'k8s-app: kube-dns' 'app: proxy' 'app: tenport' 'kind: project-runtime, task: "__TASK__", project-id: "__PROJECT_ID__"'; do
   grep -q "$target" <<< "$agent_egress" || fail "the try agent egress has no $target"
 done
-grep -q 'kind: project-runtime, task: "__TASK__"' <<< "$(grep -B1 -A3 'kind: project-runtime' <<< "$agent_egress")" || fail "the runtime target is not of its task"
+grep -q 'kind: project-runtime, task: "__TASK__", project-id: "__PROJECT_ID__"' <<< "$(grep -B1 -A3 'kind: project-runtime' <<< "$agent_egress")" || fail "the runtime target is not of its task and project"
 grep -q 'ports: \[{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }\]' <<< "$agent_egress" || fail "the runtime ports are not the two sidecar ports"
 grep -q 'ipBlock' <<< "$agent_egress" && fail "the try agent has a way out that is not the proxy"
 
