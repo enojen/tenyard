@@ -82,7 +82,7 @@ Tetragon events of each box.
 ## The box image
 
 `box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run: Ubuntu, Node, bun,
-Claude Code, `buildctl` and Tenbox at the commit `TENBOX_REF`. The workflow `box` pushes it on
+JDK, Rust, Claude Code, `buildctl` and Tenbox at the commit `TENBOX_REF`. The workflow `box` pushes it on
 `main` with the sha of the Tenyard commit as its tag. So a Tenbox change reaches the cluster in
 two pull requests here:
 

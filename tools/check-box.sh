@@ -34,10 +34,16 @@ if run 'command -v gh || command -v sudo || command -v tenbox-boot' > /dev/null 
 run 'bunx --version' > /dev/null 2>&1 || fail "bunx fails in the image"
 [[ "$(run 'java --version')" == *Temurin-25* ]] || fail "the image has no Temurin JDK 25"
 run 'javac --version' > /dev/null 2>&1 || fail "javac fails in the image"
+for tool in rustup cargo rustfmt cc; do
+  run "$tool --version" > /dev/null 2>&1 || fail "$tool fails in the image"
+done
+run 'cargo fmt --version && cargo clippy --version' > /dev/null 2>&1 || fail "cargo has no rustfmt or clippy in the image"
+# shellcheck disable=SC2016
+run 'touch "$CARGO_HOME/w" "$RUSTUP_HOME/w" && rm "$CARGO_HOME/w" "$RUSTUP_HOME/w"' > /dev/null 2>&1 || fail "the cargo home or the rustup home is not writable by the user tenbox"
 run 'tenbox help' > /dev/null 2>&1 || fail "tenbox help fails in the image"
 [[ "$(run 'claude plugin list')" == *tenbox@tenbox* ]] || fail "claude in the image does not list the tenbox plugin"
 [ "$(run 'jq -r .tenbox.ref /etc/tenbox-image.json')" = "$TENBOX_REF" ] || fail "/etc/tenbox-image.json does not hold the Tenbox ref"
-for tool in bun node claude buildctl java; do
+for tool in bun node claude buildctl java rust; do
   [ "$(run "jq -r .$tool /etc/tenbox-image.json")" != null ] || fail "/etc/tenbox-image.json has no version of $tool"
 done
 # shellcheck disable=SC2016
