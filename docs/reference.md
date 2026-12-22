@@ -80,8 +80,8 @@ request names no class:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
-| `build` | 500m | 2Gi | a build of a project with a light test sweep |
-| `heavy` | 500m | 3Gi | a build whose check chain holds up to about 2.5 GB |
+| `build` | 500m | 4Gi | every run today; a Gradle build with its tests peaks at 2.2 GiB, and the claude session of the box needs its part |
+| `heavy` | 500m | 4Gi | the same as `build` today; no client asks for it |
 
 The CPU request is low and there is no CPU limit: an agent waits for the model most of the time
 and needs full cores only while tests run, so boxes share the cores by their requests and the
