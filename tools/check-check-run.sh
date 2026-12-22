@@ -11,7 +11,6 @@ for name in git buildctl tenbox sleep; do
   cat > "$stubs/$name" << 'EOF'
 #!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CASE_DIR/calls"
-[ "$(basename "$0")" != tenbox ] || echo "$PWD" >> "$CASE_DIR/tenbox-directories"
 failures="$CASE_DIR/clone-failures"
 case "$(basename "$0") $*" in
   "git "*" fetch "*)
@@ -56,8 +55,7 @@ expect_event() {
   [ "$(event '.[0].ok')" = "$ok" ] || fail "ok is $(event '.[0].ok'), want $ok"
   [[ "$(event '.[0].summary')" == *"$summary"* ]] || fail "summary is '$(event '.[0].summary')', want '$summary'"
   [ "$(event '[.[0].project, .[0].task, .[0].sha, .[0].tier] | join(" ")')" = "p1 TEN-1 abc123 full" ] || fail "fields are wrong: $(event '.[0]')"
-  [ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run once"
-  [ "$(cat "$CASE_DIR/tenbox-directories")" = "$CASE_DIR/home/repo" ] || fail "tenbox next ran in $(cat "$CASE_DIR/tenbox-directories"), want the clone"
+  [ "$(called '^tenbox ')" = 0 ] || fail "the script called tenbox: $(grep '^tenbox ' "$CASE_DIR/calls")"
 }
 
 # shellcheck disable=SC2016
@@ -120,8 +118,7 @@ echo 100 > "$CASE_DIR/clone-failures"
 run_case clone-never-works
 expect_event_without_next false "clone of https://github.com/owner/demo.git at abc123 failed"
 [[ "$(event '.[0].output')" == *"fatal: unable to access the repository"* ]] || fail "clone output is '$(event '.[0].output')'"
-[ "$(called 'tenbox next')" = 0 ] || fail "tenbox next ran without a clone"
-grep -q "tenbox next cannot run: no clone with tenbox.yaml" "$CASE_DIR/log" || fail "the log does not say that tenbox next cannot run"
+[ "$(called '^tenbox ')" = 0 ] || fail "the script called tenbox"
 [ "$(called 'sleep')" -ge 5 ] || fail "the clone did not retry"
 [ ! -e "$CASE_DIR/order" ] || fail "setup ran without a clone"
 
@@ -149,25 +146,9 @@ run_case no-image TENBOX_BUILD_IMAGE=no
 expect_event true "all 2 check(s) pass"
 [ "$(called 'buildctl')" = 0 ] || fail "buildctl ran for a run that wants no image"
 
-run_case with-git-identity TENBOX_GIT_NAME="Ada Lovelace" TENBOX_GIT_EMAIL=ada@example.test
+run_case git-identity-not-set TENBOX_GIT_NAME="Ada Lovelace" TENBOX_GIT_EMAIL=ada@example.test
 expect_event true "all 2 check(s) pass"
-line_of() { grep -n -- "$1" "$CASE_DIR/calls" | head -1 | cut -d: -f1 || true; }
-name_line="$(line_of 'git config --global user.name Ada Lovelace')"
-email_line="$(line_of 'git config --global user.email ada@example.test')"
-next_line="$(line_of 'tenbox next TEN-1')"
-[ -n "$name_line" ] || fail "the git name is not set"
-[ -n "$email_line" ] || fail "the git email is not set"
-[ "${name_line:-999}" -lt "$next_line" ] || fail "the git name is not set before tenbox next"
-[ "${email_line:-999}" -lt "$next_line" ] || fail "the git email is not set before tenbox next"
-
-run_case without-git-identity
-expect_event true "all 2 check(s) pass"
-[ "$(called 'git config --global user')" = 0 ] || fail "a git identity was set without values"
-grep -q "tenbox next has no git identity" "$CASE_DIR/log" || fail "the log does not say that tenbox next has no git identity"
-
-run_case with-git-name-only TENBOX_GIT_NAME="Ada Lovelace"
-[ "$(called 'git config --global user')" = 0 ] || fail "a git identity was set from the name alone"
-grep -q "tenbox next has no git identity" "$CASE_DIR/log" || fail "the log does not say that tenbox next has no git identity for a name alone"
+[ "$(called 'git config --global user')" = 0 ] || fail "the script set a git identity"
 
 run_case clone-token-unset-before-checks TENBOX_CHECKS="env > \"\$CASE_DIR/check-env\""
 grep -q '^TENBOX_CLONE_TOKEN=' "$CASE_DIR/check-env" && fail "a check sees TENBOX_CLONE_TOKEN"
