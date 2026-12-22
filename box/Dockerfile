@@ -5,6 +5,9 @@ ARG TENBOX_REF
 ARG BUN_VERSION=1.3.5
 ARG BUN_SHA256=7051d86a924aefea3e0b96213b5fd8f79c0793f9cae6534233e627e5c3db4669
 ARG CLAUDE_VERSION=2.1.337
+ARG JDK_VERSION=25.0.5.1
+ARG JDK_BUILD=2
+ARG JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
 ENV DEBIAN_FRONTEND=noninteractive DISABLE_AUTOUPDATER=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,6 +28,12 @@ RUN curl -fsSL -o /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download
   && install -m 755 /tmp/bun/bun-linux-x64/bun /usr/local/bin/bun \
   && ln -s bun /usr/local/bin/bunx \
   && rm -rf /tmp/bun /tmp/bun.zip && bun --version && bunx --version
+
+RUN curl -fsSL -o /tmp/jdk.tar.gz "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${JDK_VERSION}%2B${JDK_BUILD}/OpenJDK25U-jdk_x64_linux_hotspot_${JDK_VERSION}_${JDK_BUILD}.tar.gz" \
+  && echo "${JDK_SHA256}  /tmp/jdk.tar.gz" | sha256sum -c - \
+  && mkdir /opt/jdk && tar -xzf /tmp/jdk.tar.gz -C /opt/jdk --strip-components=1 \
+  && ln -s /opt/jdk/bin/java /opt/jdk/bin/javac /usr/local/bin/ \
+  && rm /tmp/jdk.tar.gz && java --version
 
 RUN mkdir -p /opt/claude && HOME=/opt/claude bash -c "curl -fsSL https://claude.ai/install.sh | bash -s '${CLAUDE_VERSION}'" \
   && chmod -R a+rX /opt/claude && ln -s /opt/claude/.local/bin/claude /usr/local/bin/claude \
@@ -50,7 +59,8 @@ RUN claude plugin marketplace add /opt/tenbox && claude plugin install tenbox@te
 USER root
 RUN jq -n --arg ref "${TENBOX_REF}" --arg bun "$(bun --version)" --arg node "$(node --version)" \
        --arg claude "$(claude --version)" --arg buildctl "$(buildctl --version)" \
-       '{ tenbox: { ref: $ref }, bun: $bun, node: $node, claude: $claude, buildctl: $buildctl }' \
+       --arg java "$(java --version | head -n 1)" \
+       '{ tenbox: { ref: $ref }, bun: $bun, node: $node, claude: $claude, buildctl: $buildctl, java: $java }' \
        > /etc/tenbox-image.json
 
 USER tenbox

@@ -626,12 +626,12 @@ build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 an
 
 `box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run on the cluster: the
 worker agent, the check run and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
-bun, claude (the version is pinned, no self-update), `buildctl` copied from the same
+bun, Temurin JDK 25 at `/opt/jdk` (for Gradle projects), claude (the version is pinned, no self-update), `buildctl` copied from the same
 `moby/buildkit` tag and digest as `apps/buildkit/`, and Tenbox at `/opt/tenbox` from the
 build arg `TENBOX_REF` (a full sha) with its Claude Code plugin installed for the user `tenbox`
 (uid 1000, the only user). It has no `gh`, no `sudo` and no boot script: each Job template gives
 its own command. `/etc/tenbox-image.json` holds the Tenbox ref and the versions of bun, node,
-claude and buildctl.
+claude, buildctl and java.
 
 The workflow `box` builds the image on each PR that changes it, with no push, and on `main` pushes
 `ghcr.io/enojen/tenbox-box:<sha of the Tenyard commit>`; there is no `latest`. To move to another
