@@ -3,6 +3,7 @@ setup: bun install && tools/install.sh
 
 # sim/ is the only code: the replay of recorded runs through worker policies (#32). The
 # manifests and the shell scripts get their own checks; CI runs them on every PR.
+# check-registry.sh and check-buildkit.sh need Docker, which a pod has not: they run only in CI.
 checks:
   fast:
     # sim/ is empty until the first part of #32: each check passes on no file.
@@ -15,8 +16,6 @@ checks:
     secrets: tools/check-secrets.sh
     hetzner: tools/check-hetzner.sh
     alerts: tools/check-alerts.sh
-    registry: tools/check-registry.sh
-    buildkit: tools/check-buildkit.sh
     check-run: tools/check-check-run.sh
     worker-agent: tools/check-worker-agent.sh
     try: tools/check-try.sh
