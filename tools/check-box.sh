@@ -32,10 +32,12 @@ run() { docker run --rm --entrypoint sh "$image" -c "$1"; }
 [ "$(run 'id -un')" = tenbox ] || fail "the image does not run as the user tenbox"
 if run 'command -v gh || command -v sudo || command -v tenbox-boot' > /dev/null 2>&1; then fail "the image has gh, sudo or a boot script"; fi
 run 'bunx --version' > /dev/null 2>&1 || fail "bunx fails in the image"
+[[ "$(run 'java --version')" == *Temurin-25* ]] || fail "the image has no Temurin JDK 25"
+run 'javac --version' > /dev/null 2>&1 || fail "javac fails in the image"
 run 'tenbox help' > /dev/null 2>&1 || fail "tenbox help fails in the image"
 [[ "$(run 'claude plugin list')" == *tenbox@tenbox* ]] || fail "claude in the image does not list the tenbox plugin"
 [ "$(run 'jq -r .tenbox.ref /etc/tenbox-image.json')" = "$TENBOX_REF" ] || fail "/etc/tenbox-image.json does not hold the Tenbox ref"
-for tool in bun node claude buildctl; do
+for tool in bun node claude buildctl java; do
   [ "$(run "jq -r .$tool /etc/tenbox-image.json")" != null ] || fail "/etc/tenbox-image.json has no version of $tool"
 done
 # shellcheck disable=SC2016
