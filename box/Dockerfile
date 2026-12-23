@@ -8,10 +8,13 @@ ARG CLAUDE_VERSION=2.1.337
 ARG JDK_VERSION=25.0.5.1
 ARG JDK_BUILD=2
 ARG JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+ARG RUSTUP_VERSION=1.28.2
+ARG RUSTUP_SHA256=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c
+ARG RUST_VERSION=1.99.1
 ENV DEBIAN_FRONTEND=noninteractive DISABLE_AUTOUPDATER=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl git gnupg jq unzip procps zstd \
+      build-essential ca-certificates curl git gnupg jq pkg-config unzip procps zstd \
   && install -d -m 755 /etc/apt/keyrings \
   && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
        | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
@@ -35,6 +38,13 @@ RUN curl -fsSL -o /tmp/jdk.tar.gz "https://github.com/adoptium/temurin25-binarie
   && ln -s /opt/jdk/bin/java /opt/jdk/bin/javac /usr/local/bin/ \
   && rm /tmp/jdk.tar.gz && java --version
 
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
+  && echo "${RUSTUP_SHA256}  /tmp/rustup-init" | sha256sum -c - \
+  && chmod 755 /tmp/rustup-init \
+  && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" -c rustfmt -c clippy \
+  && rm /tmp/rustup-init && cargo --version && cargo fmt --version && cargo clippy --version
+
 RUN mkdir -p /opt/claude && HOME=/opt/claude bash -c "curl -fsSL https://claude.ai/install.sh | bash -s '${CLAUDE_VERSION}'" \
   && chmod -R a+rX /opt/claude && ln -s /opt/claude/.local/bin/claude /usr/local/bin/claude \
   && claude --version
@@ -51,7 +61,7 @@ RUN test -n "${TENBOX_REF}" \
   && chmod 755 /usr/local/bin/tenbox
 
 RUN userdel --remove ubuntu && useradd --create-home --uid 1000 --shell /bin/bash tenbox \
-  && chown -R tenbox:tenbox /opt/tenbox
+  && chown -R tenbox:tenbox /opt/tenbox /opt/rustup /opt/cargo
 
 USER tenbox
 RUN claude plugin marketplace add /opt/tenbox && claude plugin install tenbox@tenbox
@@ -59,8 +69,8 @@ RUN claude plugin marketplace add /opt/tenbox && claude plugin install tenbox@te
 USER root
 RUN jq -n --arg ref "${TENBOX_REF}" --arg bun "$(bun --version)" --arg node "$(node --version)" \
        --arg claude "$(claude --version)" --arg buildctl "$(buildctl --version)" \
-       --arg java "$(java --version | head -n 1)" \
-       '{ tenbox: { ref: $ref }, bun: $bun, node: $node, claude: $claude, buildctl: $buildctl, java: $java }' \
+       --arg java "$(java --version | head -n 1)" --arg rust "$(rustc --version)" \
+       '{ tenbox: { ref: $ref }, bun: $bun, node: $node, claude: $claude, buildctl: $buildctl, java: $java, rust: $rust }' \
        > /etc/tenbox-image.json
 
 USER tenbox
