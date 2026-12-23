@@ -90,7 +90,6 @@ case "$(basename "$0") $*" in
     env | sort > "$CASE_DIR/claude-env"
     [ ! -f "$CASE_DIR/agent-exit" ] || exit "$(cat "$CASE_DIR/agent-exit")"
     ;;
-  "tenbox next "*) pwd > "$CASE_DIR/next-directory" ;;
   "curl "*)
     failures="$CASE_DIR/sidecar-failures"
     remaining="$(cat "$failures" 2> /dev/null || echo 0)"
@@ -125,7 +124,6 @@ grep -q "fetch --quiet --depth 1 https://x-access-token:read-token@github.com/ow
 grep -q 'claude --agent tenbox:try --permission-mode bypassPermissions -p Try task TEN-1 at http://project.test' "$CASE_DIR/calls" || fail "claude did not run the try agent with the prompt: $(grep claude "$CASE_DIR/calls")"
 [ "$(cat "$CASE_DIR/claude-directory")" = "$CASE_DIR/home/try" ] || fail "claude ran in $(cat "$CASE_DIR/claude-directory"), want an empty directory"
 [ -z "$(ls -A "$CASE_DIR/home/try")" ] || fail "the directory of the try agent is not empty"
-[ "$(cat "$CASE_DIR/next-directory")" = "$CASE_DIR/home/repo" ] || fail "tenbox next ran in $(cat "$CASE_DIR/next-directory"), want the clone"
 fetch_bundle="$(sed -n 's/^GIT_SSL_CAINFO=//p' "$CASE_DIR/fetch-env")"
 [ -n "$fetch_bundle" ] || fail "the fetch has no GIT_SSL_CAINFO"
 grep -q 'injector ca' "$fetch_bundle" 2> /dev/null || fail "the bundle of the fetch does not hold the injector CA"
@@ -137,7 +135,7 @@ grep -q '^TENPORT_TOKEN=run-token$' "$CASE_DIR/claude-env" || fail "the try agen
 grep -q '^TENBOX_ADDRESS=http://project.test:7700$' "$CASE_DIR/claude-env" || fail "the try agent has no project address"
 grep -q '^TENBOX_SIDECAR=http://project.test:7701$' "$CASE_DIR/claude-env" || fail "the try agent has no sidecar address"
 [ ! -e "$CASE_DIR/home/.claude/.credentials.json" ] || fail "the login stays after the run"
-[ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run once"
+[ "$(called '^tenbox ')" = 0 ] || fail "the script called tenbox"
 first_calls="$(sed "s|$CASE_DIR||g" "$CASE_DIR/calls")"
 run_case green-again
 [ "$status" = 0 ] || fail "a second run exited with $status"
@@ -147,7 +145,7 @@ mkdir -p "$tmp/red-agent"
 echo 3 > "$tmp/red-agent/agent-exit"
 run_case red-agent
 [ "$status" = 3 ] || fail "exit is $status, want 3 from the try agent"
-[ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run after a failed try agent"
+[ "$(called '^tenbox ')" = 0 ] || fail "the script called tenbox"
 
 mkdir -p "$tmp/clone-never-works"
 echo 100 > "$tmp/clone-never-works/clone-failures"
@@ -169,7 +167,7 @@ echo 1000 > "$tmp/sidecar-never/sidecar-failures"
 run_case sidecar-never
 [ "$status" != 0 ] || fail "exit is 0 when the sidecar never answers"
 [ "$(called 'claude --agent')" = 0 ] || fail "the try agent started without a sidecar"
-[ "$(called 'tenbox next TEN-1')" = 1 ] || fail "tenbox next did not run when the sidecar never answers"
+[ "$(called '^tenbox ')" = 0 ] || fail "the script called tenbox"
 grep -q 'http://project.test:7701.*60' "$CASE_DIR/log" || fail "the log names no sidecar address and time: $(cat "$CASE_DIR/log")"
 
 exit "$failed"

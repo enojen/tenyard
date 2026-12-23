@@ -64,15 +64,6 @@ clone_repo() {
   return 1
 }
 
-set_git_identity() {
-  if [ -z "${TENBOX_GIT_NAME:-}" ] || [ -z "${TENBOX_GIT_EMAIL:-}" ]; then
-    log "tenbox next has no git identity: the request has no author"
-    return 0
-  fi
-  git config --global user.name "$TENBOX_GIT_NAME"
-  git config --global user.email "$TENBOX_GIT_EMAIL"
-}
-
 wait_for_sidecar() {
   local attempt
   for attempt in $(seq 1 "$sidecar_attempts"); do
@@ -85,15 +76,6 @@ wait_for_sidecar() {
 run_try_agent() {
   mkdir -p "$empty_dir"
   (cd "$empty_dir" && clean_env claude --agent tenbox:try --permission-mode bypassPermissions -p "$TENBOX_PROMPT" < /dev/null)
-}
-
-start_next_run() {
-  if [ ! -f "$repo_dir/tenbox.yaml" ]; then
-    log "tenbox next cannot run: no clone with tenbox.yaml in $repo_dir"
-    return 0
-  fi
-  set_git_identity
-  (cd "$repo_dir" && clean_env tenbox next "$TENBOX_TASK") || log "tenbox next failed"
 }
 
 # shellcheck disable=SC2329
@@ -121,5 +103,4 @@ else
   agent_status=1
   log "the sidecar at $TENBOX_SIDECAR did not answer in $((sidecar_attempts * (sidecar_pause + sidecar_call_timeout))) s: the try agent does not start"
 fi
-start_next_run
 exit "$agent_status"
