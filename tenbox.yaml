@@ -2,8 +2,9 @@ project: tenyard
 setup: bun install && tools/install.sh
 
 # sim/ is the only code: the replay of recorded runs through worker policies (#32). The
-# manifests and the shell scripts get their own checks; CI runs them on every PR.
-# check-registry.sh and check-buildkit.sh need Docker, which a pod has not: they run only in CI.
+# manifests and the shell scripts get their own checks; CI runs them on every PR. The registry
+# and buildkit checks need Docker, which the worker box has not: they run only in CI
+# (checks.yml runs both on every PR).
 checks:
   fast:
     # sim/ is empty until the first part of #32: each check passes on no file.

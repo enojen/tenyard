@@ -996,7 +996,7 @@
     {
       "type": "timeseries",
       "title": "Memory reserved by boxes (% of the machine)",
-      "description": "Each box reserves the RAM of its class when it starts (build 2 GiB, heavy 3 GiB), used or not. A new box goes only to a machine with that much unreserved RAM; when no machine has it, a new worker opens and costs money. Reserved far above \"Memory used\" means RAM paid for and not used.",
+      "description": "Each box reserves the RAM of its class when it starts (build and heavy 4 GiB), used or not. A new box goes only to a machine with that much unreserved RAM; when no machine has it, a new worker opens and costs money. Reserved far above \"Memory used\" means RAM paid for and not used.",
       "id": 20,
       "datasource": {
         "type": "prometheus",
