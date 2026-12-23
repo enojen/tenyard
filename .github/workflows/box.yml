@@ -17,7 +17,7 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/enojen/tenbox-box
-      TENBOX_REF: a1223062df9078a580f130a5047f3c272536d818
+      TENBOX_REF: 88a58dda23151a955122c2dcdc15514e9863118a
       BOX_IMAGE: ghcr.io/enojen/tenbox-box:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
