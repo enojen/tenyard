@@ -75,13 +75,13 @@ first request after it is back). The pod reaches port 8080 of Tenport for the lo
 
 `run/classes.yaml` names two classes. The `class` of `POST /runs` picks one per run. The pod of
 a worker agent, a check run or a try agent carries it as the label `class`. Tenbox asks for
-`build` for a worker agent; a check run, a project runtime and a try agent get `build` when the
-request names no class:
+`build` for a worker agent. When the request names no class, a check run gets `heavy`, and a
+project runtime and a try agent get `build`:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
-| `build` | 500m | 4Gi | every run today; a Gradle build with its tests peaks at 2.2 GiB, and the claude session of the box needs its part |
-| `heavy` | 500m | 4Gi | the same as `build` today; no client asks for it |
+| `build` | 500m | 4Gi | every run but a check run: the claude session and the fast checks |
+| `heavy` | 500m | 6Gi | a check run: the full checks. A Gradle build with its tests held 3.4 GiB in a 4Gi pod on 2026-12-24, and 18 worker agents that ran it were OOM killed in two days |
 
 The CPU request is low and there is no CPU limit: an agent waits for the model most of the time
 and needs full cores only while tests run, so boxes share the cores by their requests and the
