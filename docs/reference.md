@@ -41,8 +41,8 @@ NetworkPolicy `box-egress` (`clusters/tenyard/cluster/networkpolicy.yaml`) drops
 other private ranges, the link-local range with the cloud metadata endpoint, and so to the cluster
 API, the nodes and other pods.
 Ingress is open, so the procs sidecar is still scraped. A pod gets at most 2048 PIDs (the
-workers' kubelet, `infrastructure/autoscaler/worker-cloud-init.yaml`), and the box at most 12Gi of the
-node's disk, its home included (`ephemeral-storage`, request 1Gi; the home alone at most 8Gi):
+workers' kubelet, `infrastructure/autoscaler/worker-cloud-init.yaml`), and the box at most 24Gi of the
+node's disk, its home included (`ephemeral-storage`, request 1Gi; the home alone at most 20Gi):
 past it the kubelet evicts the pod (`docs/numbers.md`, "PIDs and local disk of a box").
 
 The box goes out through the egress proxy, Squid in namespace `egress` (`apps/egress`): the
