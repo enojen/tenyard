@@ -1,10 +1,11 @@
 # cluster-autoscaler v1.36.1 with the Hetzner provider, on the control plane. Three pools in
 # hel1, where the task volumes live, each from 0, tried in the order of the priority expander:
 # cx43 (cheapest, often sold out), then cpx32, then cpx42. A pool Hetzner cannot place is backed
-# off and the next one is tried. All nodes together stay within 32 cores, the shared core limit
-# of the project. A worker goes when it was unneeded for 50 minutes, near the end of its billed hour. RBAC follows the upstream chart
-# of 1.36.1 without the rules of other providers. autoscaler.sh writes the Secret
-# `tenyard-autoscaler` it reads.
+# off and the next one is tried. All nodes together stay within 48 of the 80 shared cores that
+# Hetzner allows the project; its other servers use the rest. A worker goes when it was unneeded
+# for 50 minutes, near the end of its billed hour. RBAC follows the upstream chart of 1.36.1
+# without the rules of other providers. autoscaler.sh writes the Secret `tenyard-autoscaler` it
+# reads.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -134,11 +135,11 @@ spec:
           command:
             - ./cluster-autoscaler
             - --cloud-provider=hetzner
-            - --nodes=0:3:cx43:hel1:box-cx43
+            - --nodes=0:5:cx43:hel1:box-cx43
             - --nodes=0:6:cpx32:hel1:box-cpx32
             - --nodes=0:3:cpx42:hel1:box-cpx42
             - --expander=priority
-            - --cores-total=0:32
+            - --cores-total=0:48
             - --scale-down-unneeded-time=50m
             # coredns, metrics-server and the CSI controller have no PDB; without this a worker
             # they moved to never goes. They tolerate the control plane and move back there.
