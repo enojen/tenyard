@@ -85,14 +85,14 @@ spec:
           # The resource class from classes.yaml.
           resources:
             requests: { cpu: __CPU__, memory: __MEMORY__, ephemeral-storage: 1Gi }
-            limits: { memory: __MEMORY__, ephemeral-storage: 12Gi }
+            limits: { memory: __MEMORY__, ephemeral-storage: 24Gi }
           volumeMounts:
             - { name: home, mountPath: /home/tenbox }
             - { name: injector-ca, mountPath: /etc/tenyard/injector, readOnly: true }
             - { name: worker-agent-script, mountPath: /etc/tenyard/worker-agent, readOnly: true }
       volumes:
         - name: home
-          emptyDir: { sizeLimit: 8Gi }
+          emptyDir: { sizeLimit: 20Gi }
         - name: injector-ca
           configMap: { name: injector-ca }
         - name: worker-agent-script
