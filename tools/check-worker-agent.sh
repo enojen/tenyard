@@ -121,6 +121,10 @@ run_case new-session STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=3
 [ "$(called '^sleep')" -ge 3 ] || fail "the script did not wait for a busy session"
 grep -q "sessions idle" "$CASE_DIR/log" || fail "no idle log line: $(tail -3 "$CASE_DIR/log")"
 
+run_case idle-session STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1
+[ "$(called '^sleep 30$')" = 10 ] || fail "an idle session was waited for $(called '^sleep 30$') times 30 s, want 5 minutes"
+grep -q "sessions idle for 5 min, last status: idle" "$CASE_DIR/log" || fail "no last status in the log: $(tail -3 "$CASE_DIR/log")"
+
 run_case outbox-drains TENBOX_ENV='{"COMMAND_EXIT":"0","WRITE_OUTBOX":"1"}' STUB_DRAIN=1
 [ "$status" = 0 ] || fail "exit $status"
 [ "$(called '^sleep')" -ge 1 ] || fail "the script did not wait for the outbox"

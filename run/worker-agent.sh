@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-idle_minutes=1
+idle_minutes=5
 session_check_seconds=30
 outbox_wait_seconds=600
 outbox_check_seconds=5
@@ -85,7 +85,7 @@ sessions_of_run() {
 }
 
 wait_for_sessions() {
-  local idle=0 sessions working
+  local idle_checks=0 sessions working
   while :; do
     sessions="$(sessions_of_run "$keys_before" "$(sessions_json)")"
     if [ "$(jq length <<< "$sessions")" -eq 0 ]; then
@@ -93,9 +93,9 @@ wait_for_sessions() {
       return
     fi
     working="$(jq '[.[] | select(.status == "busy")] | length' <<< "$sessions")"
-    if [ "$working" -gt 0 ]; then idle=0; else idle=$((idle + 1)); fi
-    if [ $((idle * session_check_seconds)) -ge $((idle_minutes * 60)) ]; then
-      log "sessions idle for $idle_minutes min"
+    if [ "$working" -gt 0 ]; then idle_checks=0; else idle_checks=$((idle_checks + 1)); fi
+    if [ $(((idle_checks - 1) * session_check_seconds)) -ge $((idle_minutes * 60)) ]; then
+      log "sessions idle for $idle_minutes min, last status: $(jq -r 'map(.status // "none") | join(", ")' <<< "$sessions")"
       return
     fi
     sleep "$session_check_seconds"

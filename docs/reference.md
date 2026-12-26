@@ -14,7 +14,7 @@ writes the claude login (mode 600) and `~/.claude.json`, installs the Tenbox plu
 as the token for github.com, clones the repository at the base to `~/wt/<project>/main` (it stops
 with a log line when `tenbox.yaml` is not tracked there), and runs `TENBOX_CMD` there with the
 project's variables (`TENBOX_ENV`) and the env a box needs. Then it waits while a claude session
-of this run works (idle for 1 minute ends the wait), and then until the Tenbox outbox
+of this run works (idle for 5 minutes ends the wait; the log line names the last status), and then until the Tenbox outbox
 (`~/.tenbox/<project id>/outbox`) is empty, at most 10 minutes: past that it logs the events that
 are left. Then it runs `tenbox next` in the clone, removes the logins and exits with the
 command's exit code. The run token is `TENPORT_TOKEN`, read from the Secret
@@ -80,8 +80,8 @@ project runtime and a try agent get `build`:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
-| `build` | 500m | 4Gi | every run but a check run: the claude session and the fast checks |
-| `heavy` | 500m | 6Gi | a check run: the full checks. A Gradle build with its tests held 3.4 GiB in a 4Gi pod on 2026-12-24, and 18 worker agents that ran it were OOM killed in two days |
+| `build` | 500m | 6Gi | every run but a check run: the claude session, the fast checks and the tests that the worker agent runs. A Gradle build with its tests held 3.4 GiB in a 4Gi pod on 2026-12-24, and 18 worker agents that ran it were OOM killed in two days |
+| `heavy` | 500m | 6Gi | a check run: the full checks |
 
 The CPU request is low and there is no CPU limit: an agent waits for the model most of the time
 and needs full cores only while tests run, so boxes share the cores by their requests and the
