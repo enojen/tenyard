@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 stubs="$tmp/stubs"
 mkdir -p "$stubs"
-for name in git claude sleep tenbox; do
+for name in git claude sleep tenbox curl; do
   cat > "$stubs/$name" << 'EOF2'
 #!/usr/bin/env bash
 CASE_DIR="${HOME%/home}"
@@ -33,6 +33,14 @@ case "$(basename "$0") $*" in
     else
       echo '[{"id":"old","pid":1,"status":"idle"}]'
     fi
+    ;;
+  "curl "*)
+    count="$(cat "$CASE_DIR/curl-calls" 2> /dev/null || echo 0)"
+    echo $((count + 1)) > "$CASE_DIR/curl-calls"
+    [ -z "${STUB_STATE_FAILS:-}" ] || exit 22
+    step=worker
+    [ "$count" -eq 0 ] || step="${STUB_STEP_LATER:-worker}"
+    echo "{\"step\":\"$step\"}"
     ;;
   "sleep "*)
     [ -n "${STUB_DRAIN:-}" ] || exit 0
@@ -124,6 +132,21 @@ grep -q "sessions idle" "$CASE_DIR/log" || fail "no idle log line: $(tail -3 "$C
 run_case idle-session STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1
 [ "$(called '^sleep 30$')" = 10 ] || fail "an idle session was waited for $(called '^sleep 30$') times 30 s, want 5 minutes"
 grep -q "sessions idle for 5 min, last status: idle" "$CASE_DIR/log" || fail "no last status in the log: $(tail -3 "$CASE_DIR/log")"
+
+run_case step-done STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1 STUB_STEP_LATER=check
+[ "$status" = 0 ] || fail "exit $status"
+[ "$(called '^sleep 30$')" = 0 ] || fail "the run waited $(called '^sleep 30$') times 30 s after its step was done"
+grep -q "the step worker is done and the step check waits" "$CASE_DIR/log" || fail "no log line: $(tail -3 "$CASE_DIR/log")"
+grep -q "curl .*Bearer run-token http://tenport.test/tasks/TEN-1/state?project=p1&full_checks=true" "$CASE_DIR/calls" || fail "the state was not asked: $(cat "$CASE_DIR/calls")"
+
+run_case step-done-while-busy STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=4 STUB_STEP_LATER=check
+[ "$(called '^sleep 30$')" = 3 ] || fail "a busy session was not waited for: $(called '^sleep 30$') times 30 s, want 3"
+
+run_case open-card STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1 STUB_STEP_LATER=none
+[ "$(called '^sleep 30$')" = 10 ] || fail "a session with an open card was waited for $(called '^sleep 30$') times 30 s, want 5 minutes"
+
+run_case state-fails STUB_NEW_SESSION=1 STUB_BUSY_CHECKS=1 STUB_STATE_FAILS=1
+[ "$(called '^sleep 30$')" = 10 ] || fail "with no state the session was waited for $(called '^sleep 30$') times 30 s, want 5 minutes"
 
 run_case outbox-drains TENBOX_ENV='{"COMMAND_EXIT":"0","WRITE_OUTBOX":"1"}' STUB_DRAIN=1
 [ "$status" = 0 ] || fail "exit $status"

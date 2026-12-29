@@ -84,6 +84,22 @@ sessions_of_run() {
   jq -c --argjson before "$1" '[.[] | select(.status == "busy" or (("\(.id):\(.pid)") as $key | $before | any(. == $key) | not))]' <<< "$2"
 }
 
+current_step() {
+  # shellcheck disable=SC2016
+  clean_env TASK="$TENBOX_TASK" PROJECT="$TENBOX_PROJECT_ID" bash -c \
+    'curl -sf --max-time 20 -H "Authorization: Bearer $TENPORT_TOKEN" "$TENPORT_URL/tasks/$TASK/state?project=$PROJECT&full_checks=true"' \
+    | jq -r '.step // empty' 2> /dev/null
+}
+
+next_step_waits() {
+  local step
+  step="$(current_step)"
+  case "$step" in
+    "" | none | "$step_at_start") return 1 ;;
+  esac
+  log "the step $step_at_start is done and the step $step waits for this run to end"
+}
+
 wait_for_sessions() {
   local idle_checks=0 sessions working
   while :; do
@@ -94,6 +110,7 @@ wait_for_sessions() {
     fi
     working="$(jq '[.[] | select(.status == "busy")] | length' <<< "$sessions")"
     if [ "$working" -gt 0 ]; then idle_checks=0; else idle_checks=$((idle_checks + 1)); fi
+    if [ "$working" -eq 0 ] && next_step_waits; then return; fi
     if [ $(((idle_checks - 1) * session_check_seconds)) -ge $((idle_minutes * 60)) ]; then
       log "sessions idle for $idle_minutes min, last status: $(jq -r 'map(.status // "none") | join(", ")' <<< "$sessions")"
       return
@@ -141,6 +158,7 @@ main_checkout_has_manifest || { log "tenbox.yaml is not tracked in the main chec
 read_project_env
 unset GITHUB_TOKEN CLAUDE_CREDENTIALS TENPORT_TOKEN
 
+step_at_start="$(current_step)"
 keys_before="$(session_keys "$(sessions_json)")"
 env -i "${project_env[@]}" "${box_env[@]}" bash -c "cd '$main_dir' && $TENBOX_CMD" < /dev/null
 command_status=$?
