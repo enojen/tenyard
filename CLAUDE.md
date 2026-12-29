@@ -25,5 +25,5 @@ what is here; `docs/operations.md` how the cluster is built, run and rebuilt.
 - Every tool is pinned by version and sha256 in `tools/install.sh`; an image by tag and digest.
 - Before a PR: `tools/check-manifests.sh`, `check-scripts.sh`, `check-secrets.sh`,
   `check-hetzner.sh`, `check-alerts.sh`, `check-registry.sh`, `check-buildkit.sh`,
-  `check-check-run.sh`, `check-worker-agent.sh` and `check-try.sh` (the checks of `tenbox.yaml`
+  `check-check-run.sh`, `check-worker-agent.sh` and `check-project-runtime.sh` (the checks of `tenbox.yaml`
   and CI).
