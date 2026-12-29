@@ -86,7 +86,7 @@ spec:
           image: ghcr.io/enojen/tenport-server:099fee896570a97e6375296168a0c03a32588f15@sha256:903e4e15dda449328024c495e54d035f1487f4635c5b9be2adacac34b5f1dc01
           ports: [{ containerPort: 8080, name: http }]
           env:
-            - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:30cdf93b5011df9014714c80f5ff1656e741b57e@sha256:4174d0f7bfdbae3bc48432fe4923ce61710d2678d9848dbf1268d88156cd9a7a }
+            - { name: TENPORT_BOX_IMAGE, value: ghcr.io/enojen/tenbox-box:688e984cc16f94ee039c0ba8d1da762a5d48a223@sha256:900bf6ff2996f507e1d3a4d9998b5de2e4c5e2348dc91b0cf8d2b9b2806123a0 }
             - { name: TENPORT_REGISTRY, value: registry.registry.svc.cluster.local:5000 }
             - { name: TENPORT_TRY_SIDECAR_IMAGE, value: ghcr.io/enojen/tenport-try-sidecar:e9a305d78d0136239cc35fb45a3430ef54a835d2@sha256:81a3c00e9fab3e51203970014e0c059b12fc0cb7e94e70cd980ea802610c338e }
             - { name: TENPORT_DATABASE, value: /data/tenport.db }
