@@ -150,7 +150,7 @@ today and stays closed to every other kind of pod: who may call the project runt
 design of phases 5 to 7.
 
 `box-egress` selects only the pods whose `kind` is not `project-runtime`, so the project runtime has no other
-way out than its own policy. `tools/check-try.sh` checks the template.
+way out than its own policy. `tools/check-project-runtime.sh` checks the template.
 
 ### Process metrics
 
@@ -272,7 +272,7 @@ kustomize, kubeconform, kube-linter, shellcheck, sops, tofu, flux and promtool. 
 | `check-buildkit.sh` | builds and pushes an image with zot, the registry proxy and buildkitd in containers |
 | `check-check-run.sh` | runs `run/check-run.sh` against stubs |
 | `check-worker-agent.sh` | runs `run/worker-agent.sh` against stubs |
-| `check-try.sh` | checks the template of the project runtime |
+| `check-project-runtime.sh` | checks the template of the project runtime |
 | `check-box.sh` | builds the box image and checks it; needs docker and `TENBOX_REF` |
 | `check-cluster.sh` | a pod on a new volume and a new worker (`docs/operations.md`, "Check") |
 | `apply-secrets.sh --diff` | what the Secrets in git would change on the cluster, values hidden |

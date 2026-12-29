@@ -19,6 +19,6 @@ checks:
     alerts: tools/check-alerts.sh
     check-run: tools/check-check-run.sh
     worker-agent: tools/check-worker-agent.sh
-    try: tools/check-try.sh
+    project-runtime: tools/check-project-runtime.sh
 
 id: dnpwi3
