@@ -625,7 +625,7 @@ build on `box-cpx32` and on `box-cx43`, and the warm build after a scale to 0 an
 ## Box image
 
 `box/Dockerfile` builds `ghcr.io/enojen/tenbox-box`, the image of every run on the cluster: the
-worker agent, the check run and the try agent. It holds Ubuntu 24.04, Node 24 with corepack,
+worker agent and the check run. It holds Ubuntu 24.04, Node 24 with corepack,
 bun, Temurin JDK 25 at `/opt/jdk` (for Gradle projects), rustup 1.28.2 with Rust 1.99.1 (profile minimal, rustfmt and clippy; `/opt/rustup` and `/opt/cargo` belong to the user `tenbox`), `build-essential` and `pkg-config` (for a Rust build with bundled SQLite), claude (the version is pinned, no self-update), `buildctl` copied from the same
 `moby/buildkit` tag and digest as `apps/buildkit/`, and Tenbox at `/opt/tenbox` from the
 build arg `TENBOX_REF` (a full sha) with its Claude Code plugin installed for the user `tenbox`

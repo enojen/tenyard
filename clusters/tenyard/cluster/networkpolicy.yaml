@@ -9,7 +9,7 @@ metadata:
   name: box-egress
   namespace: tenbox
 spec:
-  podSelector: { matchExpressions: [{ key: kind, operator: NotIn, values: [project-runtime, try-agent] }] }
+  podSelector: { matchExpressions: [{ key: kind, operator: NotIn, values: [project-runtime] }] }
   policyTypes: [Egress]
   egress:
     - to:
