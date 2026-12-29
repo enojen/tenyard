@@ -54,7 +54,7 @@ kinds:
 tenbox start TEN-1 --cluster      on your computer: Tenbox asks Tenport for a worker agent run
  └─ Tenport: a Job from run/job.yaml, the box image, a resource class
      └─ no room on a worker: the autoscaler adds one
-         └─ worker agent: clone, Claude Code session, events to Tenport, events to Tenport
+         └─ worker agent: clone, Claude Code session, events to Tenport
              └─ Tenport starts the next step itself: worker agent or check run
                  └─ check run: clean clone, full checks, image to the registry, check.finished
 ```
