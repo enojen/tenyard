@@ -14,7 +14,7 @@ writes the claude login (mode 600) and `~/.claude.json`, installs the Tenbox plu
 as the token for github.com, clones the repository at the base to `~/wt/<project>/main` (it stops
 with a log line when `tenbox.yaml` is not tracked there), and runs `TENBOX_CMD` there with the
 project's variables (`TENBOX_ENV`) and the env a box needs. Then it waits while a claude session
-of this run works (idle for 5 minutes ends the wait; the log line names the last status), and then until the Tenbox outbox
+of this run works (idle for 5 minutes ends the wait, and so does an idle session when Tenport says that the task is at a later step; the log line names the last status), and then until the Tenbox outbox
 (`~/.tenbox/<project id>/outbox`) is empty, at most 10 minutes: past that it logs the events that
 are left. Then it runs `tenbox next` in the clone, removes the logins and exits with the
 command's exit code. The run token is `TENPORT_TOKEN`, read from the Secret
