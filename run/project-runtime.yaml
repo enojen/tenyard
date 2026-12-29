@@ -50,7 +50,7 @@ metadata:
     ignore-check.kube-linter.io/dangling-service: "The selector holds the task placeholder, and the pod of the runtime is not in this check."
   labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
 spec:
-  selector: { kind: project-runtime, task: "__TASK__" }
+  selector: { kind: project-runtime, task: "__TASK__", project-id: "__PROJECT_ID__" }
   ports:
     - { name: try-proxy, port: 7700, targetPort: try-proxy }
     - { name: try-sidecar, port: 7701, targetPort: try-sidecar }
@@ -61,11 +61,11 @@ metadata:
   name: project-runtime-__NAME__-__RUN__
   labels: { kind: project-runtime, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
 spec:
-  podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__" } }
+  podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__", project-id: "__PROJECT_ID__" } }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { kind: try-agent, task: "__TASK__" } }
+        - podSelector: { matchLabels: { kind: try-agent, task: "__TASK__", project-id: "__PROJECT_ID__" } }
       ports: [{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }]
   egress:
     - to:

@@ -9,7 +9,7 @@ spec:
   ttlSecondsAfterFinished: 600
   template:
     metadata:
-      labels: { kind: try-agent, box: "true", task: "__TASK__", project: "__PROJECT__", class: __CLASS__ }
+      labels: { kind: try-agent, box: "true", task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__", class: __CLASS__ }
       annotations: { cluster-autoscaler.kubernetes.io/safe-to-evict: "false" }
     spec:
       restartPolicy: Never
@@ -77,7 +77,7 @@ metadata:
   name: try-agent-__NAME__-__RUN__
   labels: { kind: try-agent, task: "__TASK__", project: "__PROJECT__", project-id: "__PROJECT_ID__" }
 spec:
-  podSelector: { matchLabels: { kind: try-agent, task: "__TASK__" } }
+  podSelector: { matchLabels: { kind: try-agent, task: "__TASK__", project-id: "__PROJECT_ID__" } }
   policyTypes: [Egress]
   egress:
     - to:
@@ -93,5 +93,5 @@ spec:
           podSelector: { matchLabels: { app: tenport } }
       ports: [{ protocol: TCP, port: 8080 }]
     - to:
-        - podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__" } }
+        - podSelector: { matchLabels: { kind: project-runtime, task: "__TASK__", project-id: "__PROJECT_ID__" } }
       ports: [{ protocol: TCP, port: 7700 }, { protocol: TCP, port: 7701 }]
