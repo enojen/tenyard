@@ -16,7 +16,7 @@ with a log line when `tenbox.yaml` is not tracked there), and runs `TENBOX_CMD` 
 project's variables (`TENBOX_ENV`) and the env a box needs. Then it waits while a claude session
 of this run works (idle for 5 minutes ends the wait, and so does an idle session when Tenport says that the task is at a later step; the log line names the last status), and then until the Tenbox outbox
 (`~/.tenbox/<project id>/outbox`) is empty, at most 10 minutes: past that it logs the events that
-are left. Then it runs `tenbox next` in the clone, removes the logins and exits with the
+are left. Then it removes the logins and exits with the
 command's exit code. The run token is `TENPORT_TOKEN`, read from the Secret
 `task-<name>-<run>-token`. After `POST /runs`, Tenport fills the `__X__` fields of `run/job.yaml`
 and creates the Job.
@@ -74,9 +74,9 @@ first request after it is back). The pod reaches port 8080 of Tenport for the lo
 ### Resource classes
 
 `run/classes.yaml` names two classes. The `class` of `POST /runs` picks one per run. The pod of
-a worker agent, a check run or a try agent carries it as the label `class`. Tenbox asks for
+a worker agent or a check run carries it as the label `class`. Tenbox asks for
 `build` for a worker agent. When the request names no class, a check run gets `heavy`, and a
-project runtime and a try agent get `build`:
+project runtime gets `build`:
 
 | class | CPU request | RAM, request = limit | for |
 |---|---|---|---|
@@ -113,12 +113,12 @@ A check run is one Job of the box image for one pushed sha: `run/check-run.sh` (
 proxy with the run placeholder, runs the `setup` and each check of the full tier, builds the
 Dockerfile of the clone's root with `buildctl` and pushes
 `registry.registry.svc.cluster.local:5000/<project>:<sha>` when the request wants the image, sends
-`check.finished` to Tenport and runs `tenbox next`. A failed clone, setup, check or build is a red
+`check.finished` to Tenport. A failed clone, setup, check or build is a red
 `check.finished` with the reason in `summary`; the Job still ends green. Tenport fills the
 `__X__` fields (`__SHA__`, `__SETUP__`, `__CHECKS__` with one `name=command` per line,
 `__BUILD_IMAGE__` as `yes` or `no`, and those of `job.yaml`). The pod reads the run token from the Secret
 `check-run-<name>-<run>-token`, key `token` (Tenport writes it), and `TENBOX_CLONE_TOKEN` (the read-only
-clone placeholder, as in the try agent) from the Secret `check-run-<name>-<run>-placeholder`. `GITHUB_TOKEN` is the write
+clone placeholder) from the Secret `check-run-<name>-<run>-placeholder`. `GITHUB_TOKEN` is the write
 placeholder of the worker agent only. `tools/check-check-run.sh` runs the script against stubs.
 
 A worker agent Job reads four Secrets of the namespace. The first Secret is in
@@ -135,10 +135,9 @@ token, and the login of the run's agent, which the login sync sends. The ConfigM
 
 `run/worker-agent.sh` says what the box does with them.
 
-### Try on the cluster: `run/project-runtime.yaml` and `run/try-agent.yaml`
+### The project runtime: `run/project-runtime.yaml`
 
-Try runs the project of a PR in one pod and the agent that calls it in another. Tenport fills the
-`__X__` fields of both templates, as for `job.yaml`.
+Tenport fills the `__X__` fields of the template, as for `job.yaml`.
 
 The project runtime is one Pod, a Service and a NetworkPolicy, `project-runtime-<name>-<run>`, with the
 labels `kind: project-runtime` and `task`. The pod holds no Secret (it runs the code of the PR; only the
@@ -146,22 +145,12 @@ labels `kind: project-runtime` and `task`. The pod holds no Secret (it runs the 
 try sidecar (`__SIDECAR_IMAGE__`, port 7700 for the proxy to the project's port `__PROJECT_PORT__` and 7701 for
 the sidecar) and the backing services of `compose.yaml`, which Tenport appends to `initContainers` as
 sidecars (`restartPolicy: Always`, the healthcheck as startup probe). The Service opens only 7700 and 7701.
-The NetworkPolicy lets the pod of `kind: try-agent` of the same task reach these two ports and lets the
-pod reach DNS, nothing else.
+The NetworkPolicy lets the pod reach DNS, nothing else. Its ingress rule admits no pod that Tenport starts
+today and stays closed to every other kind of pod: who may call the project runtime is decided in the
+design of phases 5 to 7.
 
-The try agent is a Job, `try-agent-<name>-<run>`, with the labels `kind: try-agent` and `box: "true"`, and
-`run/try-agent.sh` (the ConfigMap `try-agent-script`). It logs in with the claude.ai login of
-`agent-<agent id>`, clones the repository at `__SHA__` with the read-only token (`TENBOX_CLONE_TOKEN`) that the injector puts in place of the placeholder in the Secret
-`try-agent-<name>-<run>-placeholder` (key `placeholder`, as the check run), runs
-`claude --agent tenbox:try` with `__PROMPT__` in an empty directory, and then runs `tenbox next` in the
-clone. Its environment has `TENBOX_ADDRESS` and `TENBOX_SIDECAR`, the project and sidecar addresses
-of the runtime Service. Its NetworkPolicy lets it reach DNS, the egress proxy, Tenport and the two
-ports of the runtime of its task. Github and Anthropic go through the proxy, which lets every host
-out today (#90).
-
-`box-egress` selects only the pods whose `kind` is not `project-runtime` or `try-agent`, so the two pods above have no other
-way out than their own policy. `tools/check-try.sh` checks both templates and runs the script
-against stubs.
+`box-egress` selects only the pods whose `kind` is not `project-runtime`, so the project runtime has no other
+way out than its own policy. `tools/check-try.sh` checks the template.
 
 ### Process metrics
 
@@ -283,7 +272,7 @@ kustomize, kubeconform, kube-linter, shellcheck, sops, tofu, flux and promtool. 
 | `check-buildkit.sh` | builds and pushes an image with zot, the registry proxy and buildkitd in containers |
 | `check-check-run.sh` | runs `run/check-run.sh` against stubs |
 | `check-worker-agent.sh` | runs `run/worker-agent.sh` against stubs |
-| `check-try.sh` | checks the templates of Try and runs `run/try-agent.sh` against stubs |
+| `check-try.sh` | checks the template of the project runtime |
 | `check-box.sh` | builds the box image and checks it; needs docker and `TENBOX_REF` |
 | `check-cluster.sh` | a pod on a new volume and a new worker (`docs/operations.md`, "Check") |
 | `apply-secrets.sh --diff` | what the Secrets in git would change on the cluster, values hidden |

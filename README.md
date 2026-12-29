@@ -46,8 +46,7 @@ kinds:
 |---|---|---|
 | worker agent | clones the repository and runs the Claude Code session of the task | `run/job.yaml` |
 | check run | clones one pushed sha, runs the full checks, and can build the project image | `run/check-run.yaml` |
-| project runtime | runs the project at one commit with its backing services, for Try | `run/project-runtime.yaml` |
-| try agent | a Claude Code agent that tries the project runtime of its task | `run/try-agent.yaml` |
+| project runtime | runs the project at one commit with its backing services | `run/project-runtime.yaml` |
 
 ## How a task runs
 
@@ -55,15 +54,14 @@ kinds:
 tenbox start TEN-1 --cluster      on your computer: Tenbox asks Tenport for a worker agent run
  └─ Tenport: a Job from run/job.yaml, the box image, a resource class
      └─ no room on a worker: the autoscaler adds one
-         └─ worker agent: clone, Claude Code session, events to Tenport, then tenbox next
-             └─ Tenport picks the next run: worker agent, check run or Try
-                 └─ check run: clean clone, full checks, image to the registry, tenbox next
-                     └─ Try: a project runtime and a try agent of the same task
+         └─ worker agent: clone, Claude Code session, events to Tenport, events to Tenport
+             └─ Tenport starts the next step itself: worker agent or check run
+                 └─ check run: clean clone, full checks, image to the registry, check.finished
 ```
 
-A worker agent, a check run and a try agent each end with `tenbox next`, which asks Tenport for
-the next run of the task. Tenport keeps the state of the task, so a box keeps nothing. When the
-full checks and Try are green, Tenbox asks Tenport for the pull request (`tenbox pr`). Tenport
+A worker agent and a check run end with their events, and Tenport starts the next step of the task
+itself. Tenport keeps the state of the task, so a box keeps nothing. When the
+full checks are green, Tenbox asks Tenport for the pull request (`tenbox pr`). Tenport
 opens it through its GitHub App and writes its description from the events. GitHub sends the
 CI results and the merge to Tenport through a webhook. A person merges the pull request, and
 then Tenport closes the task. An agent that finds a bug in Tenbox or Tenyard sends a report to
